@@ -24,11 +24,12 @@ const MODULE_ICONS = {
     'activity-stats': '📈',
     'hospital-revive-filter': '🩺',
     'honor-names': '🔤',
-    'tyronic-war': '🛡️'
+    'tyronic-war': '🛡️',
+    'visible-bonus': '🏷️'
 
 };
 const MODULE_CATEGORIES = {
-    'Combat & War':    ['tyronic-war', 'attack-enhancer', 'chain-monitor', 'midnight-revive','medx-revive', 'hospital-revive-filter'],
+    'Combat & War':    ['tyronic-war', 'attack-enhancer', 'visible-bonus', 'chain-monitor', 'midnight-revive','medx-revive', 'hospital-revive-filter'],
     'Faction':         ['crime-prioritiser','faction-family-buttons','activity-stats', 'faction-money', 'armoury-notes'],
     'Quality of Life': ['cash-monitor', 'item-price-sorter', 'honor-names', 'custom-background'],
 };

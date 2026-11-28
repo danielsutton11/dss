@@ -4,6 +4,7 @@ import { init } from './core/init.js';
 
 import './modules/tyronic-war/index.js';
 import './modules/attack-enhancer/index.js';
+import './modules/visible-bonus/index.js';
 import './modules/chain-monitor/index.js';
 import './modules/midnight-revive/index.js';
 import './modules/hospital-revive-filter/index.js';

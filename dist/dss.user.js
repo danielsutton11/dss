@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DSS: Unified Script Manager
 // @namespace    http://tampermonkey.net/
-// @version      0.7.93
+// @version      0.7.94
 // @description  Unified manager for DSS (Dsuttz Scripts) modules
 // @author       Dsuttz [1561637]
 // @match        https://www.torn.com/*
@@ -28,7 +28,7 @@
 
 'use strict';
 // src/core/constants.js
-	var DSS_VERSION = "0.7.93";
+	var DSS_VERSION = "0.7.94";
 	var SETTINGS_KEY = "dss_settings";
 	var MODULES_KEY = "dss_modules";
 	var API_BASE = "https://api.torn.com/v2";
@@ -185,12 +185,14 @@
 		"activity-stats": "📈",
 		"hospital-revive-filter": "🩺",
 		"honor-names": "🔤",
-		"tyronic-war": "🛡️"
+		"tyronic-war": "🛡️",
+		"visible-bonus": "🏷️"
 	};
 	var MODULE_CATEGORIES = {
 		"Combat & War": [
 			"tyronic-war",
 			"attack-enhancer",
+			"visible-bonus",
 			"chain-monitor",
 			"midnight-revive",
 			"medx-revive",
@@ -1158,7 +1160,7 @@
 	}
 
 // src/modules/tyronic-war/guide.html?raw
-	var guide_default$15 = "\n        <div class=\"dss-guide-card\">\n            <div class=\"dss-guide-card-header\">What it does</div>\n            <div class=\"dss-guide-card-body\">\n                <p>Replaces the ranked war member list on the faction war page with <strong>Tyronic</strong> war data, drawn natively in Torn: dibs and assists, live hospital/jail timers, stat estimates, travel landing times, activity, roll call and the merc list.</p>\n                <p>Statuses update instantly from Torn's own page data; if Tyronic falls behind, the panel switches to a light Torn API fallback on its own.</p>\n            </div>\n        </div>\n        <div class=\"dss-guide-card\">\n            <div class=\"dss-guide-card-header\">Setup</div>\n            <div class=\"dss-guide-card-body\">\n                <p>Uses the API key from your DSS settings. To use a different key, open the panel's <strong>⚙</strong> settings on the war page.</p>\n                <p>Your faction must be on Tyronic. Refresh rate, warnings, presence and columns are all set from the panel's <strong>⚙</strong> menu.</p>\n                <p>If you had the standalone <em>Torn War -&gt; Tyronic Native Panel</em> script installed, disable it - only one panel runs at a time.</p>\n            </div>\n        </div>\n        <div class=\"dss-guide-card\">\n            <div class=\"dss-guide-card-header\">Tips</div>\n            <div class=\"dss-guide-card-body\">\n                <p><strong>Torn list</strong> swaps back to Torn's own list at any time. The strip under the score header shows our faction's finished attacks as they land.</p>\n            </div>\n        </div>\n    ";
+	var guide_default$16 = "\n        <div class=\"dss-guide-card\">\n            <div class=\"dss-guide-card-header\">What it does</div>\n            <div class=\"dss-guide-card-body\">\n                <p>Replaces the ranked war member list on the faction war page with <strong>Tyronic</strong> war data, drawn natively in Torn: dibs and assists, live hospital/jail timers, stat estimates, travel landing times, activity, roll call and the merc list.</p>\n                <p>Statuses update instantly from Torn's own page data; if Tyronic falls behind, the panel switches to a light Torn API fallback on its own.</p>\n            </div>\n        </div>\n        <div class=\"dss-guide-card\">\n            <div class=\"dss-guide-card-header\">Setup</div>\n            <div class=\"dss-guide-card-body\">\n                <p>Uses the API key from your DSS settings. To use a different key, open the panel's <strong>⚙</strong> settings on the war page.</p>\n                <p>Your faction must be on Tyronic. Refresh rate, warnings, presence and columns are all set from the panel's <strong>⚙</strong> menu.</p>\n                <p>If you had the standalone <em>Torn War -&gt; Tyronic Native Panel</em> script installed, disable it - only one panel runs at a time.</p>\n            </div>\n        </div>\n        <div class=\"dss-guide-card\">\n            <div class=\"dss-guide-card-header\">Tips</div>\n            <div class=\"dss-guide-card-body\">\n                <p><strong>Torn list</strong> swaps back to Torn's own list at any time. The strip under the score header shows our faction's finished attacks as they land.</p>\n            </div>\n        </div>\n    ";
 
 // src/modules/tyronic-war/index.js
 	registerModule("tyronic-war", {
@@ -1168,7 +1170,7 @@
 		description: "Replaces the ranked war member list with Tyronic war data: dibs, assists, live hospital timers, stat estimates, travel, activity, roll call and an attack ticker.",
 		pages: ["torn.com/factions.php"],
 		excludePages: ["step=profile"],
-		guide: guide_default$15,
+		guide: guide_default$16,
 		init() {
 			const DSS_GM = (() => {
 				const gm = {
@@ -6395,7 +6397,7 @@
 	});
 
 // src/modules/attack-enhancer/guide.html?raw
-	var guide_default$14 = "\n    <div class=\"dss-guide-card\">\n        <div class=\"dss-guide-card-header\">War Page - Online Visibility</div>\n        <div class=\"dss-guide-card-body\">\n            <p>On faction war pages, a collapsible <strong>Online Status</strong> bar appears showing online/idle/offline counts for both sides. Click <strong>Sort</strong> to reorder members by online status.</p>\n            <p>Configure the <strong>Mobilisation Alert</strong> to get a warning when enemy online % exceeds your threshold.</p>\n        </div>\n    </div>\n    <div class=\"dss-guide-card\">\n        <div class=\"dss-guide-card-header\">Attack Page - Button Positioning</div>\n        <div class=\"dss-guide-card-body\">\n            <p>Toggle <strong>Fight</strong> on/off to reposition attack buttons over your chosen weapon slot (Primary/Secondary/Melee). Select a <strong>Type</strong> to show only that button (Leave/Mug/Hosp/Arrest) or All.</p>\n        </div>\n    </div>\n    <div class=\"dss-guide-card\">\n        <div class=\"dss-guide-card-header\">Attack Page - Execute Alert</div>\n        <div class=\"dss-guide-card-body\">\n            <p>Toggle <strong>Execute</strong> on and set a <strong>%</strong> threshold. When the target's health drops below that percentage, the Secondary weapon slot highlights red as a visual cue to finish the fight.</p>\n        </div>\n    </div>\n    <div class=\"dss-guide-card\">\n        <div class=\"dss-guide-card-header\">Mobile HUD</div>\n        <div class=\"dss-guide-card-body\">\n            <p>On mobile attack pages, an extra HUD row shows the number of <strong>Attackers</strong> in the loader, the enemy's <strong>Loadout</strong> with weapon bonuses highlighted (Parry and Bloodlust flagged as dangers), and active <strong>Effects</strong> on you.</p>\n            <p>Vision effects like <strong>Smoked</strong> and <strong>Blinded</strong> are highlighted in red. DOT effects like <strong>Bleeding</strong> and <strong>Burning</strong> appear in orange.</p>\n        </div>\n    </div>\n    <div class=\"dss-guide-card\">\n            <div class=\"dss-guide-card-header\">Attack Page - Hospital Timer</div>\n            <div class=\"dss-guide-card-body\">\n            <p>When your target is in hospital, a <strong>countdown timer</strong> appears in the attack page header showing their remaining hospital time. A <strong>Reload</strong> button appears alongside it.</p>\n                  <p>At <strong>10 seconds</strong> remaining, the timer flashes green. If the target leaves hospital early, the timer changes to <strong>Target out of Hospital!</strong></p>\n              </div>\n          </div>\n          <div class=\"dss-guide-card\">\n              <div class=\"dss-guide-card-header\">Profile Page - Attack Button Override</div>\n              <div class=\"dss-guide-card-body\">\n                  <p>When viewing the profile of a player who is in hospital, the greyed-out <strong>Attack</strong> button is re-enabled with a blue glow (hover tooltip: <strong>\"Bypass — Click to Attack\"</strong>) so you can click through to the attack page anyway.</p>\n              </div>\n          </div>\n       <div class=\"dss-guide-card\">\n        <div class=\"dss-guide-card-header\">War Page - Hospital Timers</div>\n        <div class=\"dss-guide-card-body\">\n            <p>On faction war pages, <strong>Hospital</strong> in the status column is replaced with a live countdown (red, turning <strong>green</strong> in the last 5 minutes). Revives and status changes are picked up automatically.</p>\n            <p>Uses two or three API calls per refresh (not one per player), only while the tab is focused and someone is in hospital. <strong>Sort</strong> still works and orders hospitalised players by who gets out first.</p>\n        </div>\n    </div>\n        <div class=\"dss-guide-card\">\n        <div class=\"dss-guide-card-header\">War Page - Hospital Timers</div>\n        <div class=\"dss-guide-card-body\">\n            <p>On faction war pages, <strong>Hospital</strong> in the status column is replaced with a live countdown (red, turning <strong>green</strong> in the last 5 minutes). Revives and status changes are picked up automatically.</p>\n            <p>Uses two or three API calls per refresh (not one per player), only while the tab is focused and someone is in hospital. <strong>Sort</strong> still works and orders hospitalised players by who gets out first.</p>\n            <label style=\"display:flex;align-items:center;gap:8px;cursor:pointer;margin-top:10px;\">\n                <input type=\"checkbox\" id=\"dss-ae-hosp-timers\">\n                <span>Enable hospital timers <span style=\"color:#777;\">(turn off if you use CAT)</span></span>\n            </label>\n            <div id=\"dss-ae-hosp-timers-status\" style=\"font-size:11px;color:#4caf50;min-height:14px;margin-top:4px;\"></div>\n        </div>\n    </div>\n\n\n    ";
+	var guide_default$15 = "\n    <div class=\"dss-guide-card\">\n        <div class=\"dss-guide-card-header\">War Page - Online Visibility</div>\n        <div class=\"dss-guide-card-body\">\n            <p>On faction war pages, a collapsible <strong>Online Status</strong> bar appears showing online/idle/offline counts for both sides. Click <strong>Sort</strong> to reorder members by online status.</p>\n            <p>Configure the <strong>Mobilisation Alert</strong> to get a warning when enemy online % exceeds your threshold.</p>\n        </div>\n    </div>\n    <div class=\"dss-guide-card\">\n        <div class=\"dss-guide-card-header\">Attack Page - Button Positioning</div>\n        <div class=\"dss-guide-card-body\">\n            <p>Toggle <strong>Fight</strong> on/off to reposition attack buttons over your chosen weapon slot (Primary/Secondary/Melee). Select a <strong>Type</strong> to show only that button (Leave/Mug/Hosp/Arrest) or All.</p>\n        </div>\n    </div>\n    <div class=\"dss-guide-card\">\n        <div class=\"dss-guide-card-header\">Attack Page - Execute Alert</div>\n        <div class=\"dss-guide-card-body\">\n            <p>Toggle <strong>Execute</strong> on and set a <strong>%</strong> threshold. When the target's health drops below that percentage, the Secondary weapon slot highlights red as a visual cue to finish the fight.</p>\n        </div>\n    </div>\n    <div class=\"dss-guide-card\">\n        <div class=\"dss-guide-card-header\">Mobile HUD</div>\n        <div class=\"dss-guide-card-body\">\n            <p>On mobile attack pages, an extra HUD row shows the number of <strong>Attackers</strong> in the loader, the enemy's <strong>Loadout</strong> with weapon bonuses highlighted (Parry and Bloodlust flagged as dangers), and active <strong>Effects</strong> on you.</p>\n            <p>Vision effects like <strong>Smoked</strong> and <strong>Blinded</strong> are highlighted in red. DOT effects like <strong>Bleeding</strong> and <strong>Burning</strong> appear in orange.</p>\n        </div>\n    </div>\n    <div class=\"dss-guide-card\">\n            <div class=\"dss-guide-card-header\">Attack Page - Hospital Timer</div>\n            <div class=\"dss-guide-card-body\">\n            <p>When your target is in hospital, a <strong>countdown timer</strong> appears in the attack page header showing their remaining hospital time. A <strong>Reload</strong> button appears alongside it.</p>\n                  <p>At <strong>10 seconds</strong> remaining, the timer flashes green. If the target leaves hospital early, the timer changes to <strong>Target out of Hospital!</strong></p>\n              </div>\n          </div>\n          <div class=\"dss-guide-card\">\n              <div class=\"dss-guide-card-header\">Profile Page - Attack Button Override</div>\n              <div class=\"dss-guide-card-body\">\n                  <p>When viewing the profile of a player who is in hospital, the greyed-out <strong>Attack</strong> button is re-enabled with a blue glow (hover tooltip: <strong>\"Bypass — Click to Attack\"</strong>) so you can click through to the attack page anyway.</p>\n              </div>\n          </div>\n       <div class=\"dss-guide-card\">\n        <div class=\"dss-guide-card-header\">War Page - Hospital Timers</div>\n        <div class=\"dss-guide-card-body\">\n            <p>On faction war pages, <strong>Hospital</strong> in the status column is replaced with a live countdown (red, turning <strong>green</strong> in the last 5 minutes). Revives and status changes are picked up automatically.</p>\n            <p>Uses two or three API calls per refresh (not one per player), only while the tab is focused and someone is in hospital. <strong>Sort</strong> still works and orders hospitalised players by who gets out first.</p>\n        </div>\n    </div>\n        <div class=\"dss-guide-card\">\n        <div class=\"dss-guide-card-header\">War Page - Hospital Timers</div>\n        <div class=\"dss-guide-card-body\">\n            <p>On faction war pages, <strong>Hospital</strong> in the status column is replaced with a live countdown (red, turning <strong>green</strong> in the last 5 minutes). Revives and status changes are picked up automatically.</p>\n            <p>Uses two or three API calls per refresh (not one per player), only while the tab is focused and someone is in hospital. <strong>Sort</strong> still works and orders hospitalised players by who gets out first.</p>\n            <label style=\"display:flex;align-items:center;gap:8px;cursor:pointer;margin-top:10px;\">\n                <input type=\"checkbox\" id=\"dss-ae-hosp-timers\">\n                <span>Enable hospital timers <span style=\"color:#777;\">(turn off if you use CAT)</span></span>\n            </label>\n            <div id=\"dss-ae-hosp-timers-status\" style=\"font-size:11px;color:#4caf50;min-height:14px;margin-top:4px;\"></div>\n        </div>\n    </div>\n\n\n    ";
 
 // src/modules/attack-enhancer/index.js
 	registerModule("attack-enhancer", {
@@ -6410,7 +6412,7 @@
 			"/profiles.php",
 			"/city.php"
 		],
-		guide: guide_default$14,
+		guide: guide_default$15,
 		init() {
 			"use strict";
 			const HT_ENABLED_KEY = "dss_ae_hosp_timers";
@@ -8552,6 +8554,81 @@
 					}
 				}
 			}
+		}
+	});
+
+// src/modules/visible-bonus/guide.html?raw
+	var guide_default$14 = "\n        <div class=\"dss-guide-card\">\n            <div class=\"dss-guide-card-header\">What It Does</div>\n            <div class=\"dss-guide-card-body\">\n                <p>Adds a small coloured tag to the start of each line in the attack log, so you can see at a glance what kind of hit it was.</p>\n                <p>Works on the live attack page and on saved attack logs.</p>\n            </div>\n        </div>\n        <div class=\"dss-guide-card\">\n            <div class=\"dss-guide-card-header\">Tag Colours</div>\n            <div class=\"dss-guide-card-body\">\n                <p><span style=\"background:#FF0000;color:#fff;font-weight:bold;font-size:11px;border-radius:5px;padding:2px 4px;\">CRIT</span> Critical hits</p>\n                <p><span style=\"background:#FFA500;color:#fff;font-weight:bold;font-size:11px;border-radius:5px;padding:2px 4px;\">GRENADE</span> Grenades and temporaries</p>\n                <p><span style=\"background:#000000;color:#fff;font-weight:bold;font-size:11px;border-radius:5px;padding:2px 4px;\">LEAVE</span> Fight outcomes: leave, hospitalize, mug, lose</p>\n                <p><span style=\"background:#0000FF;color:#fff;font-weight:bold;font-size:11px;border-radius:5px;padding:2px 4px;\">BONUS</span> Everything else, such as weapon bonuses</p>\n                <p>Plain damage, misses and reloads are left untagged.</p>\n            </div>\n        </div>\n        <div class=\"dss-guide-card\">\n            <div class=\"dss-guide-card-header\">Credits</div>\n            <div class=\"dss-guide-card-body\">\n                <p>Based on the <strong>Visible Bonus</strong> userscript by Elvay [3095345]. If you have the standalone script installed, disable it so lines are not tagged twice.</p>\n            </div>\n        </div>\n";
+
+// src/modules/visible-bonus/index.js
+	registerModule("visible-bonus", {
+		name: "Visible Bonus",
+		version: "1.0",
+		description: "Adds a coloured tag to each attack log line showing the hit type (crit, grenade, weapon bonus, leave/hosp/mug), on the attack page and attack logs.",
+		pages: ["/page.php?sid=attack"],
+		guide: guide_default$14,
+		init() {
+			const EXCLUSIONS = [
+				"damage",
+				"miss",
+				"reloading"
+			];
+			GM_addStyle(`
+        .dss-vb-tag {
+            display: inline-block;
+            width: fit-content;
+            color: #fff;
+            font-size: 11px;
+            font-weight: bold;
+            border-radius: 5px;
+            padding: 2px 4px;
+            margin: 0 6px 0 0;
+            text-transform: uppercase;
+        }
+    `);
+			function colorByType(type) {
+				switch (type) {
+					case "crit": return "#FF0000";
+					case "leave":
+					case "hospitalize":
+					case "mug":
+					case "lose": return "#000000";
+					case "grenade": return "#FFA500";
+					default: return "#0000FF";
+				}
+			}
+			function prepareBox(sp, m) {
+				if (!sp || !m) return;
+				if (m.querySelector(".dss-vb-tag")) return;
+				const type = sp.className.replace("attacking-events-", "").replace("standart-", "").replace("attack-", "").replace("critical-hit", "crit").replace("-use", "").trim();
+				if (EXCLUSIONS.includes(type)) return;
+				const tag = document.createElement("span");
+				tag.className = "dss-vb-tag";
+				tag.textContent = type;
+				tag.style.background = colorByType(type);
+				m.prepend(tag);
+			}
+			function processVisibleBonus() {
+				document.querySelectorAll("li[class^=\"row___\"]").forEach((e) => {
+					const span = e.querySelector("span[class^=\"attacking-events-\"]");
+					const msg = e.querySelector("span[class^=\"message___\"]");
+					prepareBox(span, msg);
+				});
+			}
+			let queued = false;
+			const observer = new MutationObserver(() => {
+				if (queued) return;
+				queued = true;
+				requestAnimationFrame(() => {
+					queued = false;
+					processVisibleBonus();
+				});
+			});
+			observer.observe(document.body, {
+				childList: true,
+				subtree: true
+			});
+			processVisibleBonus();
 		}
 	});
 
