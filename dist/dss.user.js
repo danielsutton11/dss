@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DSS: Unified Script Manager
 // @namespace    http://tampermonkey.net/
-// @version      0.7.94
+// @version      0.7.95
 // @description  Unified manager for DSS (Dsuttz Scripts) modules
 // @author       Dsuttz [1561637]
 // @match        https://www.torn.com/*
@@ -28,7 +28,7 @@
 
 'use strict';
 // src/core/constants.js
-	var DSS_VERSION = "0.7.94";
+	var DSS_VERSION = "0.7.95";
 	var SETTINGS_KEY = "dss_settings";
 	var MODULES_KEY = "dss_modules";
 	var API_BASE = "https://api.torn.com/v2";
@@ -84,9 +84,15 @@
 			}
 		},
 		_set(key, val) {
+			const s = JSON.stringify(val);
 			try {
-				GM_setValue(key, JSON.stringify(val));
+				GM_setValue(key, s);
 			} catch (_) {}
+			try {
+				return GM_getValue(key) === s;
+			} catch (_) {
+				return false;
+			}
 		},
 		getSettings() {
 			return this._get(SETTINGS_KEY, {
@@ -97,7 +103,7 @@
 			});
 		},
 		setSettings(s) {
-			this._set(SETTINGS_KEY, s);
+			return this._set(SETTINGS_KEY, s);
 		},
 		getModuleStates() {
 			return this._get(MODULES_KEY, {});
@@ -551,7 +557,11 @@
 					s.apiKey = "";
 					s.apiKeyValid = false;
 				}
-				Storage.setSettings(s);
+				if (!Storage.setSettings(s)) {
+					e.target.checked = !e.target.checked;
+					alert("DSS could not save your settings — browser storage is full. Clear Torn PDA website data or other script caches and try again.");
+					return;
+				}
 				this.render();
 			});
 			let keyTimer;

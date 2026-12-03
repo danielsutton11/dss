@@ -413,7 +413,11 @@ const UI = {
                 s.apiKey = '';
                 s.apiKeyValid = false;
             }
-            Storage.setSettings(s);
+            if (!Storage.setSettings(s)) {
+                e.target.checked = !e.target.checked;
+                alert('DSS could not save your settings — browser storage is full. Clear Torn PDA website data or other script caches and try again.');
+                return;
+            }
             this.render();
         });
 

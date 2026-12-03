@@ -11,8 +11,12 @@ const Storage = {
             return v !== undefined ? JSON.parse(v) : fallback;
         } catch (_) { return fallback; }
     },
+    // Returns true only if the value reads back as written. Torn PDA's GM_setValue
+    // silently drops writes when localStorage is full, so callers can't trust it blindly.
     _set(key, val) {
-        try { GM_setValue(key, JSON.stringify(val)); } catch (_) { /* */ }
+        const s = JSON.stringify(val);
+        try { GM_setValue(key, s); } catch (_) { /* */ }
+        try { return GM_getValue(key) === s; } catch (_) { return false; }
     },
 
     getSettings() {
@@ -23,7 +27,7 @@ const Storage = {
             privacyAgreed: false
         });
     },
-    setSettings(s) { this._set(SETTINGS_KEY, s); },
+    setSettings(s) { return this._set(SETTINGS_KEY, s); },
 
     getModuleStates() { return this._get(MODULES_KEY, {}); },
     setModuleStates(s) { this._set(MODULES_KEY, s); },
