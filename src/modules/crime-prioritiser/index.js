@@ -3,6 +3,9 @@ import { registerModule } from '../../core/registry.js';
 import { gmRequest } from '../../core/request.js';
 import { Storage } from '../../core/storage.js';
 import guide from './guide.html?raw';
+import { OcService, nameKey } from './service.js';
+import { mountSettings } from './settings.js';
+import { sortByRules } from './rules.js';
 
 // ════════════════════════════════════════════════════════════════════════
 // Faction OC Prioritiser
@@ -10,10 +13,15 @@ import guide from './guide.html?raw';
 
 registerModule('crime-prioritiser', {
 name: 'Faction OC Prioritiser',
-version: '1.5',
-description: 'Reorder crime roles by weight priority, show weight tooltips with CPR requirements, display overall success chance, show completion dates on completed crimes, filter completed crimes by date, restrict join buttons for specific factions, optionally highlight members below a role\'s minimum CPR, and reorder the Recruiting panel by pause priority (paused first, then soonest-to-pause).',
+version: '2.0',
+description: 'Reorder crime roles by weight priority, show weight tooltips with CPR requirements, display overall success chance, show completion dates on completed crimes, filter completed crimes by date, restrict join buttons using your faction\'s own minimum CPR and blocked crimes, optionally highlight members below a role\'s minimum CPR, and reorder the Recruiting panel using your faction\'s priority rules. Only available to factions set up on the Family X OC service.',
 pages: ['/factions.php', '/organizedcrimes.php', '/city.php'],
 guide,
+// Only factions set up on the Family X OC service see or run this module.
+gate: {
+    allowed: () => OcService.allowed(),
+    refresh: () => OcService.refresh(),
+},
 init() {
 
             // ── Low CPR highlight setting (wired on the DSS guide page) ────────
@@ -40,7 +48,7 @@ init() {
     if (!/\/(factions|organizedcrimes)\.php/.test(window.location.pathname)) {
         // Guide can be re-rendered by sidebar tab switches without a hash
         // change, so poll cheaply; the dataset guard stops double-wiring.
-        setInterval(wireLowCprToggle, 1000);
+        setInterval(() => { wireLowCprToggle(); mountSettings(); }, 1000);
         return;
     }
 
@@ -76,12 +84,6 @@ init() {
     const API_WEIGHTS_URL = "https://tornprobability.com:3000/api/GetRoleWeights";
     const API_BASE_URL = "https://tornprobability.com:3000";
 
-    // Faction IDs where join button restrictions apply
-    const RESTRICTED_FACTION_IDS = ['9528', '29107', '9357','18560'];
-
-    // Faction where unpaid-slot markers are shown (CSV-driven).
-    const UNPAID_FACTION_ID = '9357';
-
     function useBannerDate() {
         return IS_PDA || window.innerWidth <= 768;
     }
@@ -89,7 +91,6 @@ init() {
     let weightData = {};
     let scenarioData = {};
     let weightDataLoaded = false;
-    let currentFactionId = null;
 
     function log(...args) {
         if (DEBUG) console.log('[DSS Crime Prioritiser]', ...args);
@@ -99,176 +100,12 @@ init() {
         console.error('[DSS Crime Prioritiser]', ...args);
     }
 
-    const csvData = `crime_name,role_name,min_cpr
-                        First Aid and Abet,Decoy,68
-                        First Aid and Abet,Picklock,68
-                        First Aid and Abet,Pickpocket,68
-                        Mob Mentality,Looter #1,68
-                        Mob Mentality,Looter #2,68
-                        Mob Mentality,Looter #3,68
-                        Mob Mentality,Looter #4,68
-                        Pet Project,Kidnapper,68
-                        Pet Project,Muscle,68
-                        Pet Project,Picklock,68
-                        Best of the Lot,Car Thief,68
-                        Best of the Lot,Imitator,68
-                        Best of the Lot,Muscle,68
-                        Best of the Lot,Picklock,68
-                        Cash Me If You Can,Lookout,68
-                        Cash Me If You Can,Thief #1,68
-                        Cash Me If You Can,Thief #2,68
-                        Thou Shalt Not Steal,Picklock,68
-                        Thou Shalt Not Steal,Pickpocket,68
-                        Thou Shalt Not Steal,Thief,68
-                        Gaslight The Way,Imitator #1,68
-                        Gaslight The Way,Imitator #2,68
-                        Gaslight The Way,Imitator #3,68
-                        Gaslight The Way,Looter #1,68
-                        Gaslight The Way,Looter #2,68
-                        Gaslight The Way,Looter #3,68
-                        Market Forces,Arsonist,68
-                        Market Forces,Enforcer,68
-                        Market Forces,Lookout,68
-                        Market Forces,Muscle,68
-                        Market Forces,Negotiator,68
-                        Smoke And Wing Mirrors,Car Thief,68
-                        Smoke And Wing Mirrors,Hustler #1,68
-                        Smoke And Wing Mirrors,Hustler #2,68
-                        Smoke And Wing Mirrors,Imitator,68
-                        Plucking the Lotus Petal,Hustler,68
-                        Plucking the Lotus Petal,Muscle,68
-                        Plucking the Lotus Petal,Robber #1,68
-                        Plucking the Lotus Petal,Robber #2,68
-                        Snow Blind,Hustler,68
-                        Snow Blind,Imitator,68
-                        Snow Blind,Muscle #1,68
-                        Snow Blind,Muscle #2,68
-                        Stage Fright,Enforcer,70
-                        Stage Fright,Lookout,67
-                        Stage Fright,Muscle #1,70
-                        Stage Fright,Muscle #2,60
-                        Stage Fright,Muscle #3,67
-                        Stage Fright,Sniper,70
-                        Counter Offer,Engineer,70
-                        Counter Offer,Hacker,70
-                        Counter Offer,Looter,70
-                        Counter Offer,Picklock,70
-                        Counter Offer,Robber,70
-                        Guardian Ángels,Enforcer,70
-                        Guardian Ángels,Engineer,70
-                        Guardian Ángels,Hustler,70
-                        Honey Trap,Enforcer,60
-                        Honey Trap,Muscle #1,70
-                        Honey Trap,Muscle #2,70
-                        No Reserve,Car Thief,68
-                        No Reserve,Engineer,68
-                        No Reserve,Techie,68
-                        Bidding War,Bomber #1,60
-                        Bidding War,Bomber #2,65
-                        Bidding War,Driver,65
-                        Bidding War,Robber #1,60
-                        Bidding War,Robber #2,65
-                        Bidding War,Robber #3,70
-                        Dish It Out,Assassin,70
-                        Dish It Out,Engineer,67
-                        Dish It Out,Muscle,70
-                        Dish It Out,Saboteur #1,67
-                        Dish It Out,Saboteur #2,67
-                        Leave No Trace,Imitator,70
-                        Leave No Trace,Negotiator,67
-                        Leave No Trace,Techie,67
-                        Sneaky Git Grab,Hacker,68
-                        Sneaky Git Grab,Imitator,68
-                        Sneaky Git Grab,Pickpocket,72
-                        Sneaky Git Grab,Techie,68
-                        Cleared for Takeoff,Interrogator,70
-                        Cleared for Takeoff,Imitator,70
-                        Cleared for Takeoff,Assassin,66
-                        Cleared for Takeoff,Pickpocket,66
-                        Cleared for Takeoff,Techie,66
-                        Cleared for Takeoff,Lookout,66
-                        Blast From The Past,Bomber,70
-                        Blast From The Past,Engineer,70
-                        Blast From The Past,Hacker,66
-                        Blast From The Past,Muscle,73
-                        Blast From The Past,Picklock #1,66
-                        Blast From The Past,Picklock #2,UNPAID
-                        Window of Opportunity,Engineer,65
-                        Window of Opportunity,Looter #1,65
-                        Window of Opportunity,Looter #2,77
-                        Window of Opportunity,Muscle #1,77
-                        Window of Opportunity,Muscle #2,65
-                        Break The Bank,Muscle #1,64
-                        Break The Bank,Muscle #2,63
-                        Break The Bank,Muscle #3,68
-                        Break The Bank,Robber,64
-                        Break The Bank,Thief #1,UNPAID
-                        Break The Bank,Thief #2,68
-                        Clinical Precision,Assassin,66
-                        Clinical Precision,Cat Burglar,68
-                        Clinical Precision,Cleaner,68
-                        Clinical Precision,Imitator,72
-                        Lock Stock,Smuggler,68
-                        Lock Stock,Assassin,72
-                        Lock Stock,Muscle #1,68
-                        Lock Stock,Muscle #2,68
-                        Lock Stock,Hacker,68
-                        Manifest Cruelty,Hacker,100
-                        Manifest Cruelty,Interrogator,100
-                        Manifest Cruelty,Reviver,100
-                        Manifest Cruelty,Cat Burglar,100
-                        Ship Happens,Spy,70
-                        Ship Happens,Engineer,65
-                        Ship Happens,Hustler,65
-                        Ship Happens,Assassin,65
-                        Ship Happens,Interrogator,70
-                        Stacking The Deck,Cat Burglar,68
-                        Stacking The Deck,Driver,UNPAID
-                        Stacking The Deck,Hacker,68
-                        Stacking The Deck,Imitator,70
-                        Ace In The Hole,Driver,61
-                        Ace In The Hole,Hacker,67
-                        Ace In The Hole,Imitator,69
-                        Ace In The Hole,Muscle #1,67
-                        Ace In The Hole,Muscle #2,67
-                        Hostile Takeover,Kidnapper,67
-                        Hostile Takeover,Engineer,67
-                        Hostile Takeover,Cat Burglar,67
-                        Hostile Takeover,Muscle,69
-                        Hostile Takeover,Hacker,67
-                        Hostile Takeover,Negotiator,69
-                        Gone Fission,Bomber,100
-                        Gone Fission,Engineer,100
-                        Gone Fission,Hijacker,100
-                        Gone Fission,Imitator,100
-                        Gone Fission,Pickpocket,100
-                        Crane Reaction,Bomber,100
-                        Crane Reaction,Engineer,100
-                        Crane Reaction,Lookout,100
-                        Crane Reaction,Muscle #1,100
-                        Crane Reaction,Muscle #2,100
-                        Crane Reaction,Sniper,100`;
+    // Faction settings from the OC service: crime key -> { blocked, slots: { roleKey -> { minCpr, unpaid } } },
+    // plus crime difficulty and the faction's priority rules. Rebuilt whenever the cached config refreshes.
+    let ocLookup = null;
 
-
-    const crimePriorities = {};
-
-    function parseCSV() {
-        const lines = csvData.trim().split('\n');
-        for (let i = 1; i < lines.length; i++) {
-            const parts = lines[i].split(',');
-            if (parts.length < 3) continue;
-            const crimeName = parts[0].trim();
-            const roleName = parts[1].trim();
-            const minCpr = parts[2].trim().toUpperCase();
-            if (!crimePriorities[crimeName]) {
-                crimePriorities[crimeName] = {};
-            }
-            const isUnpaid = minCpr === 'UNPAID';
-            crimePriorities[crimeName][roleName] = {
-                minCpr: (minCpr === 'OPEN' || isUnpaid) ? null : parseInt(minCpr),
-                unpaid: isUnpaid
-            };
-        }
+    function rebuildLookup() {
+        ocLookup = OcService.buildLookup();
     }
 
     function normalize(str) {
@@ -284,28 +121,30 @@ init() {
         return normalize(normalized);
     }
 
-    function getRolePriority(crimeName, roleName) {
-        if (crimePriorities[crimeName]) {
-            return findRoleInCrime(crimePriorities[crimeName], roleName);
-        }
-        const lowerCrimeName = crimeName.toLowerCase();
-        for (const crime in crimePriorities) {
-            if (crime.toLowerCase() === lowerCrimeName) {
-                return findRoleInCrime(crimePriorities[crime], roleName);
-            }
-        }
-        return null;
+    function crimeSetting(crimeName) {
+        return ocLookup ? ocLookup.crimes[nameKey(crimeName)] || null : null;
     }
 
-    function findRoleInCrime(crimeData, roleName) {
-        if (crimeData[roleName]) return crimeData[roleName];
-        const normalizedRole = normalizeRoleName(roleName);
-        for (const role in crimeData) {
-            if (normalizeRoleName(role) === normalizedRole) {
-                return crimeData[role];
-            }
+    /**
+     * { minCpr, unpaid, blocked } for a slot, or null when the faction hasn't
+     * configured the crime (no restrictions). A blocked crime blocks every slot.
+     */
+    function getRolePriority(crimeName, roleName) {
+        const crime = crimeSetting(crimeName);
+        if (!crime) return null;
+        let slot = crime.slots[nameKey(roleName)];
+        if (!slot) {
+            // Torn sometimes drops the "#1" on a single slot; match on the base role name if unique.
+            const base = nameKey(normalizeRoleName(roleName));
+            const hits = Object.keys(crime.slots).filter(k => nameKey(normalizeRoleName(k)) === base);
+            if (hits.length === 1) slot = crime.slots[hits[0]];
         }
-        return null;
+        if (!slot && !crime.blocked) return null;
+        return {
+            minCpr: slot ? slot.minCpr : null,
+            unpaid: slot ? slot.unpaid : false,
+            blocked: crime.blocked,
+        };
     }
 
     function getPriorityColor(normalizedPriority) {
@@ -324,95 +163,14 @@ init() {
         }
     }
 
-    // ── Detect current faction ID ──────────────────────────────────────
-    function detectFactionId() {
-        // Method 1: URL hash parameter
-        const hashMatch = window.location.hash.match(/factionID=(\d+)/i);
-        if (hashMatch) {
-            currentFactionId = hashMatch[1];
-            log('Faction ID from URL hash:', currentFactionId);
-            return;
-        }
-
-        // Method 2: React fiber on faction info elements
-        try {
-            const factionEl = document.querySelector('[class*="faction-info"], [class*="factionName"]');
-            if (factionEl) {
-                const fiberKey = Object.keys(factionEl).find(k => k.startsWith('__reactFiber$'));
-                if (fiberKey) {
-                    const fiber = factionEl[fiberKey];
-                    // Walk up fiber tree looking for faction ID in props
-                    let node = fiber;
-                    for (let i = 0; i < 20 && node; i++) {
-                        if (node.memoizedProps?.factionId) {
-                            currentFactionId = String(node.memoizedProps.factionId);
-                            log('Faction ID from React fiber:', currentFactionId);
-                            return;
-                        }
-                        node = node.return;
-                    }
-                }
-            }
-        } catch (e) { /* ignore */ }
-
-        // Method 3: Sidebar faction link
-        const factionLink = document.querySelector('a[href*="factions.php?step=profile&ID="]');
-        if (factionLink) {
-            const linkMatch = factionLink.href.match(/ID=(\d+)/);
-            if (linkMatch) {
-                currentFactionId = linkMatch[1];
-                log('Faction ID from sidebar link:', currentFactionId);
-                return;
-            }
-        }
-
-        // Method 4: XHR intercept - check page source for faction ID patterns
-        const scripts = document.querySelectorAll('script:not([src])');
-        for (const script of scripts) {
-            const match = script.textContent.match(/factionID["\s:=]+(\d+)/);
-            if (match) {
-                currentFactionId = match[1];
-                log('Faction ID from inline script:', currentFactionId);
-                return;
-            }
-        }
-
-        // Method 5: Use Torn API via stored API key if available
-        // (Deferred — will try on first processCrimes call if still null)
-        log('Could not detect faction ID from DOM');
-    }
-
+    // Restrictions apply once this faction's settings have loaded from the
+    // OC service (the module only runs for factions set up there).
     function isRestrictedFaction() {
-        return currentFactionId && RESTRICTED_FACTION_IDS.includes(currentFactionId);
+        return OcService.allowed() && !!ocLookup;
     }
 
     function showUnpaidMarkers() {
-        return currentFactionId === UNPAID_FACTION_ID;
-    }
-
-    // If faction ID not found from DOM, try the Torn API
-    async function detectFactionIdFromAPI() {
-        if (currentFactionId) return;
-
-        const apiKey = Storage.getSettings().apiKey;
-        if (!apiKey) {
-            log('No API key available for faction ID lookup');
-            return;
-        }
-
-        try {
-            const response = await fetch(`${API_BASE}/user/faction`, { headers: tornAuth(apiKey) });
-            const data = await response.json();
-            if (data?.error) { logError('Faction ID API error:', data.error); return; }
-            if (data?.faction?.id != null) {
-                currentFactionId = String(data.faction.id);
-                log('Faction ID from API:', currentFactionId);
-            } else {
-                log('No faction.id in API response', data);
-            }
-        } catch (e) {
-            logError('Failed to fetch faction ID from API:', e);
-        }
+        return isRestrictedFaction();
     }
 
     // ── Tooltip setup ──────────────────────────────────────────────────
@@ -736,6 +494,7 @@ init() {
     }
 
     function checkRequirements(priorityInfo, userCpr) {
+        if (priorityInfo.blocked) return { allowed: false, reason: 'Blocked by faction' };
         if (priorityInfo.minCpr !== null) {
             if (userCpr === null) return { allowed: true, reason: null };
             if (userCpr < priorityInfo.minCpr) {
@@ -976,14 +735,11 @@ init() {
     const HOUR = 3600;
     const SLOT_HOURS = 24;
 
-    // ── Recruiting-panel priority tuning ───────────────────────────────
-    // Actively-recruiting crimes (no execution countdown yet) are treated as
-    // the HIGHEST priority so members get funnelled into filling them — UNLESS
-    // another crime is due to pause within this window, in which case that
-    // soon-to-pause crime jumps above the recruiting ones. Tweak this number
-    // to widen or narrow the window (hours): e.g. 12 = only pauses inside 12h
-    // outrank recruiting; 48 = a wider net. Paused crimes always stay on top.
-    const RECRUITING_PRIORITY_PAUSE_WINDOW_HOURS = 24;
+    // ── Recruiting-panel priority ──────────────────────────────────────
+    // Order comes from the faction's rule list on the OC service (editors set
+    // it in the module guide). Each crime joins the group of the FIRST rule it
+    // matches; groups show in rule order, each sorted by its own tie-break.
+    // Blocked crimes always go last. No rules = Torn's own order.
 
     function isOnRecruitingTab() {
         if (!window.location.hash.includes('tab=crimes') && !window.location.pathname.includes('organizedcrimes')) return false;
@@ -1087,42 +843,21 @@ init() {
         const paused = isCrimePaused(scenario);
         const remaining = getRemainingSeconds(scenario);
         const timeToPause = remaining == null ? null : remaining - empty * SLOT_HOURS * HOUR;
-        return { scenario, roles, total, empty, filled: total - empty, paused, remaining, timeToPause };
-    }
-
-    // Priority tier for a NON-paused crime (lower = higher priority):
-    //   0 = imminent   → will pause within the configured window (outranks recruiting)
-    //   1 = recruiting → no execution countdown yet (top priority by default)
-    //   2 = later      → will pause, but further out than the window
-    function recruitingTier(item) {
-        const t = item.timeToPause;
-        if (t == null || !isFinite(t)) return 1;                        // recruiting
-        if (t < RECRUITING_PRIORITY_PAUSE_WINDOW_HOURS * HOUR) return 0; // imminent
-        return 2;                                                       // later
-    }
-
-    function crimeSortCmp(a, b) {
-        if (a.paused !== b.paused) return a.paused ? -1 : 1;            // paused to top
-        if (a.paused && b.paused) {
-            if (a.empty !== b.empty) return a.empty - b.empty;         // fewer to fill = higher
-            return (a.remaining ?? Infinity) - (b.remaining ?? Infinity);
-        }
-
-        // Non-paused ordering: imminent-pause → recruiting → later-pause.
-        const ta = recruitingTier(a), tb = recruitingTier(b);
-        if (ta !== tb) return ta - tb;
-
-        if (ta === 1) {
-            // Both recruiting (no countdown): fewer slots left to fill ranks
-            // higher, then whatever remaining time we can read.
-            if (a.empty !== b.empty) return a.empty - b.empty;
-            return (a.remaining ?? Infinity) - (b.remaining ?? Infinity);
-        }
-
-        // Both imminent, or both later: soonest pause first.
-        if (a.timeToPause !== b.timeToPause) return a.timeToPause - b.timeToPause;
-        if (a.empty !== b.empty) return a.empty - b.empty;
-        return (a.remaining ?? Infinity) - (b.remaining ?? Infinity);
+        const name = (scenario.querySelector(S.panelTitle)?.textContent || '').trim();
+        const setting = crimeSetting(name);
+        const difficulty = ocLookup ? (ocLookup.difficulty[nameKey(name)] ?? null) : null;
+        // Member meets min CPR on at least one OPEN slot that has a min set
+        // (unpaid and no-requirement slots don't count).
+        let meetsMin = false;
+        slots.forEach(sl => {
+            if (meetsMin || !isEmptySlot(sl)) return;
+            const role = sl.querySelector(S.title)?.textContent.trim();
+            const info = role ? getRolePriority(name, role) : null;
+            const cpr = getRoleCPR(sl);
+            if (info && !info.blocked && info.minCpr != null && cpr != null && cpr >= info.minCpr) meetsMin = true;
+        });
+        return { scenario, roles, total, empty, filled: total - empty, paused, remaining, timeToPause,
+                 name, blocked: !!(setting && setting.blocked), difficulty, meetsMin };
     }
 
     function injectPriorityLabel(item, rank) {
@@ -1133,7 +868,10 @@ init() {
             badge.className = 'oc-priority-display';
         }
         let text, bg, border, color;
-        if (item.paused) {
+        if (item.blocked) {
+            text = 'Blocked by faction';
+            bg = 'rgba(158,158,158,0.12)'; border = '#9e9e9e'; color = '#bdbdbd';
+        } else if (item.paused) {
             text = `Priority #${rank} - Paused`;
             bg = 'rgba(244,67,54,0.15)'; border = '#f44336'; color = '#ff6b6b';
         } else {
@@ -1230,8 +968,16 @@ init() {
         });
         if (!items.length) return;
 
-        items.sort(crimeSortCmp);
-        items.forEach((it, i) => injectPriorityLabel(it, i + 1));
+        const { ordered, ranked } = sortByRules(items, ocLookup ? ocLookup.rules : []);
+        items.length = 0;
+        items.push(...ordered);
+        // Labels show the rank from the faction's rules; with no rules only blocked crimes are labelled.
+        let rank = 0;
+        items.forEach(it => {
+            if (!it.blocked) rank++;
+            if (it.blocked || ranked) injectPriorityLabel(it, rank);
+            else it.scenario.querySelector('.oc-priority-display')?.remove();
+        });
 
         // Reorder at the list-container's child level. Each crime is resolved to
         // its top-level block, so this works whether scenarios are flat siblings
@@ -1730,17 +1476,32 @@ init() {
 
     // ── Initialise ────────────────────────────────────────────────────
     async function start() {
-        parseCSV();
         addTooltipStyles();
-        detectFactionId();
+
+        // Faction settings: use the cache straight away, then bring it up to date.
+        await OcService.refresh();
+        if (!OcService.allowed()) {
+            log('Faction is not set up on the OC service; module stays off');
+            return;
+        }
+        rebuildLookup();
 
         await fetchScenarioData();
         await fetchWeightData();
 
-        // If we still don't have faction ID, try API
-        await detectFactionIdFromAPI();
+        log(`OC service settings loaded: ${Object.keys(ocLookup.crimes).length} crimes, ${ocLookup.rules.length} rules`);
 
-        log(`Faction ID: ${currentFactionId}, Restricted: ${isRestrictedFaction()}, Unpaid markers: ${showUnpaidMarkers()}`);
+        // Re-check the service every 10 minutes (a 304 when nothing changed) and
+        // re-apply if an editor saved something.
+        setInterval(() => {
+            const before = OcService.cache().configEtag;
+            OcService.refresh().then(() => {
+                if (!OcService.allowed()) return;
+                if (OcService.cache().configEtag === before) return;
+                rebuildLookup();
+                processCrimes();
+            });
+        }, 10 * 60 * 1000 + 5000);
 
         if (document.readyState === 'loading') {
             document.addEventListener('DOMContentLoaded', processCrimes);

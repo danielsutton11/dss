@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DSS: Unified Script Manager
 // @namespace    http://tampermonkey.net/
-// @version      0.7.95
+// @version      0.8.0
 // @description  Unified manager for DSS (Dsuttz Scripts) modules
 // @author       Dsuttz [1561637]
 // @match        https://www.torn.com/*
@@ -19,6 +19,7 @@
 // @connect      api.no1irishstig.co.uk
 // @connect      tornarmourynotesmanager-production.up.railway.app
 // @connect      medx.fun
+// @connect      familyxocmanagers-production.up.railway.app
 // @run-at       document-start
 // @downloadURL  https://update.greasyfork.org/scripts/578862/DSS%3A%20Unified%20Script%20Manager.user.js
 // @updateURL    https://update.greasyfork.org/scripts/578862/DSS%3A%20Unified%20Script%20Manager.meta.js
@@ -28,7 +29,7 @@
 
 'use strict';
 // src/core/constants.js
-	var DSS_VERSION = "0.7.95";
+	var DSS_VERSION = "0.8.0";
 	var SETTINGS_KEY = "dss_settings";
 	var MODULES_KEY = "dss_modules";
 	var API_BASE = "https://api.torn.com/v2";
@@ -141,8 +142,14 @@
 			...config
 		};
 	}
-	/** True if the module has no faction restriction, or the user's faction is on its list. */
+	/**
+	* True if the module has no faction restriction, or the user's faction is on its list.
+	* A module can also carry a `gate` ({ allowed(), refresh() }) decided by a server;
+	* modules it controls (controlledBy) follow the same gate.
+	*/
 	function factionAllowed(mod) {
+		const gate = mod.gate || mod.controlledBy && MODULES[mod.controlledBy] && MODULES[mod.controlledBy].gate;
+		if (gate && !gate.allowed()) return false;
 		if (!Array.isArray(mod.factions) || !mod.factions.length) return true;
 		const fid = String(Storage.getSettings().myFactionId || "");
 		return !!fid && mod.factions.map(String).includes(fid);
@@ -360,14 +367,14 @@
                             <div class="dss-pcard-h">Data Storage</div>
                             <div class="dss-pcard-b">
                                 <p class="dss-pq">Will the data be stored for any purpose?</p>
-                                <div class="dss-pa">All modules store data locally, except Armoury Notes (notes are stored on the DSS notes server — see module guide)</div>
+                                <div class="dss-pa">All modules store data locally, except Armoury Notes (notes are stored on the DSS notes server) and the OC Prioritiser (faction OC settings are stored on the Family X OC service) — see each module guide</div>
                             </div>
                         </div>
                         <div class="dss-pcard">
                         <div class="dss-pcard-h">Data Sharing</div>
                         <div class="dss-pcard-b">
                            <p class="dss-pq">Who can access the data besides the end user?</p>
-                           <div class="dss-pa">Nobody for most modules. OC Prioritiser (tornprobability.com), Armoury Notes (DSS notes server), Midnight X Revive and Med X Revive (revive services) share limited data — see each module guide.</div>
+                           <div class="dss-pa">Nobody for most modules. OC Prioritiser (tornprobability.com and the Family X OC service), Armoury Notes (DSS notes server), Midnight X Revive and Med X Revive (revive services) share limited data — see each module guide.</div>
                            </div>
                        </div>
                     <div class="dss-pcard">
@@ -1167,6 +1174,17 @@
 			});
 		}
 		Loader.runAll();
+		for (const mod of Object.values(MODULES)) {
+			if (!mod.gate || typeof mod.gate.refresh !== "function") continue;
+			mod.gate.refresh().then((changed) => {
+				if (!changed) return;
+				Loader.runAll();
+				if (window.location.hash.startsWith("#/dss/")) {
+					UI.render();
+					setActiveNav();
+				}
+			}).catch(() => {});
+		}
 	}
 
 // src/modules/tyronic-war/guide.html?raw
@@ -9487,19 +9505,1220 @@
 	});
 
 // src/modules/crime-prioritiser/guide.html?raw
-	var guide_default$10 = "\n        <div class=\"dss-guide-card\">\n            <div class=\"dss-guide-card-header\">What It Does</div>\n            <div class=\"dss-guide-card-body\">\n                <p>On the faction <strong>Organized Crimes</strong> page, this module:</p>\n                <p>• Sorts crime role slots by <strong>weight priority</strong> (highest weight first) so you can quickly see which roles matter most.</p>\n                <p>• Adds a <strong>weight label</strong> above each role slot showing the role's contribution percentage.</p>\n                <p>• Colour-codes each slot's left border from <strong>green</strong> (highest weight) to <strong>red</strong> (lowest weight).</p>\n                <p>• Calculates and displays the overall <strong>success chance</strong> for each crime based on the filled slots' CPR values.</p>\n            </div>\n        </div>\n        <div class=\"dss-guide-card\">\n            <div class=\"dss-guide-card-header\">Recruiting Panel Ordering</div>\n            <div class=\"dss-guide-card-body\">\n                <p>On the <strong>Recruiting</strong> panel, crimes are reordered by <strong>pause priority</strong>:</p>\n                <p>• <strong>Paused</strong> crimes go to the top (fewest empty slots first) with a red outline.</p>\n                <p>• Crimes that will <strong>pause within 24h</strong> come next, soonest first.</p>\n                <p>• Crimes still <strong>recruiting</strong> (no countdown yet) follow, fewest empty slots first.</p>\n                <p>• Crimes that pause <strong>more than 24h</strong> out go last, soonest first.</p>\n                <p>Each crime gets a label such as <em>Priority #1 - Paused</em>, <em>Priority #2 - 5h 12m</em> or <em>Priority #3 - Recruiting</em>. Pause time is the execution countdown minus 24h for each empty slot.</p>\n            </div>\n        </div>\n        <div class=\"dss-guide-card\">\n            <div class=\"dss-guide-card-header\">OC Join Reminder (all pages)</div>\n            <div class=\"dss-guide-card-body\">\n                <p>While this module is enabled, a reminder also runs on <strong>every</strong> Torn page. Whenever you're not currently in an organised crime, a blue prompt appears with a button that takes you straight to your faction's crimes page to join one. Dismissing it (the × or Dismiss button) hides it for 2 minutes, after which it returns if you still haven't joined.</p>\n                <p>It's tied to this module — there's no separate switch. It uses the API key from the DSS Setup page and is deliberately sparing with it: the result is cached and shared across all your open tabs, and while you're already in a crime it barely checks at all, waiting until the crime is due to be ready before looking again.</p>\n            </div>\n        </div>\n        <div class=\"dss-guide-card\">\n            <div class=\"dss-guide-card-header\">Completed Crimes</div>\n            <div class=\"dss-guide-card-body\">\n                <p>On the <strong>Completed</strong> tab, each crime shows a <strong>Completed: date time</strong> badge to the left of its success box, read from the Torn API's <em>executed_at</em> value.</p>\n                <p>A <strong>date filter</strong> above the list lets you show only crimes completed within a <strong>From</strong>–<strong>To</strong> date range. Both bounds are inclusive of the whole day.</p>\n            </div>\n        </div>\n        <div class=\"dss-guide-card\">\n            <div class=\"dss-guide-card-header\">Join Button Restrictions</div>\n            <div class=\"dss-guide-card-body\">\n                <p>For <strong>Family X</strong> members, join buttons are <strong>disabled</strong> when your CPR is below the minimum required for that role.</p>\n                <p>Hover (or tap on mobile) a disabled button to see the required CPR. This prevents members from joining roles they aren't ready for.</p>\n                <p>For all other factions, role sorting and weight labels still work but join buttons are never restricted.</p>\n            </div>\n        </div>\n        <div class=\"dss-guide-card\">\n            <div class=\"dss-guide-card-header\">Low CPR Highlighting</div>\n            <div class=\"dss-guide-card-body\">\n                <p>When enabled, members on the <strong>Recruiting</strong> and <strong>Planning</strong> tabs whose CPR is below the minimum set for their role get a <strong>red outline</strong> and a <em>CPR x / min y</em> strip at the bottom of their slot.</p>\n                <p>Open slots, unpaid roles and the Completed tab are ignored. Applies to the same factions as the join button restrictions.</p>\n                <label style=\"display:flex;align-items:center;gap:8px;margin-top:10px;cursor:pointer;\">\n                    <input type=\"checkbox\" id=\"dss-oc-lowcpr-toggle\" style=\"cursor:pointer;\" />\n                    <span>Highlight members below minimum CPR</span>\n                </label>\n                <div id=\"dss-oc-lowcpr-status\" style=\"margin-top:6px;font-size:11px;min-height:16px;\"></div>\n            </div>\n        </div>\n        <div class=\"dss-guide-card\">\n            <div class=\"dss-guide-card-header\">Success Chance Display</div>\n            <div class=\"dss-guide-card-body\">\n                <p>A colour-coded <strong>Success: XX%</strong> badge appears on each crime panel, calculated from the CPR values of all filled slots using the <em>tornprobability.com</em> API.</p>\n                <p>Colours range from green (90%+) through yellow/orange to red (&lt;40%).</p>\n            </div>\n        </div>\n            <div class=\"dss-guide-card\">\n        <div class=\"dss-guide-card-header\">Third-Party Data Sharing</div>\n        <div class=\"dss-guide-card-body\">\n            <p>To calculate success chances, this module sends crime <strong>role names</strong> and <strong>CPR success-chance values</strong> (read from the page) to <a href=\"https://tornprobability.com\" target=\"_blank\" style=\"color:var(--link-color,#60a5fa);\">tornprobability.com</a>. Your <strong>API key is never sent</strong> to this service — only the numeric values needed for the calculation.</p>\n            <p>This data is shared with the tornprobability service owners under <a href=\"https://www.torn.com/forums.php#/p=threads&f=67&t=16449041&b=0&a=0\" target=\"_blank\" style=\"color:var(--link-color,#60a5fa);\">their terms of service</a>. If you disable this module, no data is sent.</p>\n        </div>\n        </div>\n        <div class=\"dss-guide-card\">\n            <div class=\"dss-guide-card-header\">Keyboard Shortcut</div>\n            <div class=\"dss-guide-card-body\">\n                <p>Press <strong>Ctrl+Shift+P</strong> to force a re-process of all visible crimes (useful if the page updated and sorting didn't trigger).</p>\n            </div>\n        </div>\n    ";
+	var guide_default$10 = "        <details class=\"dss-guide-card\" id=\"dss-ocp-card\" open>\r\n            <summary class=\"dss-guide-card-header\" style=\"cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;\">\r\n                <span>Your Faction's OC Settings</span><span class=\"dss-ocp-arrow\" aria-hidden=\"true\">&#9662;</span>\r\n            </summary>\r\n            <div class=\"dss-guide-card-body\">\r\n                <div id=\"dss-ocp-admin\"><p>Loading…</p></div>\r\n            </div>\r\n        </details>\r\n\r\n        <div class=\"dss-guide-card\">\r\n            <div class=\"dss-guide-card-header\">What It Does</div>\r\n            <div class=\"dss-guide-card-body\">\r\n                <p>On the faction <strong>Organized Crimes</strong> page, this module:</p>\r\n                <p>• Sorts crime role slots by <strong>weight priority</strong> (highest weight first) so you can quickly see which roles matter most.</p>\r\n                <p>• Adds a <strong>weight label</strong> above each role slot showing the role's contribution percentage.</p>\r\n                <p>• Colour-codes each slot's left border from <strong>green</strong> (highest weight) to <strong>red</strong> (lowest weight).</p>\r\n                <p>• Calculates and displays the overall <strong>success chance</strong> for each crime based on the filled slots' CPR values.</p>\r\n            </div>\r\n        </div>\r\n        <div class=\"dss-guide-card\">\r\n            <div class=\"dss-guide-card-header\">Recruiting Panel Ordering</div>\r\n            <div class=\"dss-guide-card-body\">\r\n                <p>On the <strong>Recruiting</strong> panel, crimes are reordered using your faction's <strong>priority rules</strong>, set by your OC editors above. A crime goes into the group of the first rule it matches, for example:</p>\r\n                <p>• <strong>Paused</strong> crimes first (fewest empty slots first), shown with a red outline.</p>\r\n                <p>• Crimes that will <strong>pause within 24h</strong>, soonest first.</p>\r\n                <p>• Crimes still <strong>recruiting</strong> (no countdown yet), most empty slots first.</p>\r\n                <p>• <strong>Everything else</strong>, soonest pause first.</p>\r\n                <p>Crimes your faction has <strong>blocked</strong> always go to the bottom. Each crime gets a label such as <em>Priority #1 - Paused</em>, <em>Priority #2 - 5h 12m</em> or <em>Blocked by faction</em>. Pause time is the execution countdown minus 24h for each empty slot. If your faction has no rules saved, crimes stay in Torn's order.</p>\r\n            </div>\r\n        </div>\r\n        <div class=\"dss-guide-card\">\r\n            <div class=\"dss-guide-card-header\">OC Join Reminder (all pages)</div>\r\n            <div class=\"dss-guide-card-body\">\r\n                <p>While this module is enabled, a reminder also runs on <strong>every</strong> Torn page. Whenever you're not currently in an organised crime, a blue prompt appears with a button that takes you straight to your faction's crimes page to join one. Dismissing it (the × or Dismiss button) hides it for 2 minutes, after which it returns if you still haven't joined.</p>\r\n                <p>It's tied to this module — there's no separate switch. It uses the API key from the DSS Setup page and is deliberately sparing with it: the result is cached and shared across all your open tabs, and while you're already in a crime it barely checks at all, waiting until the crime is due to be ready before looking again.</p>\r\n            </div>\r\n        </div>\r\n        <div class=\"dss-guide-card\">\r\n            <div class=\"dss-guide-card-header\">Completed Crimes</div>\r\n            <div class=\"dss-guide-card-body\">\r\n                <p>On the <strong>Completed</strong> tab, each crime shows a <strong>Completed: date time</strong> badge to the left of its success box, read from the Torn API's <em>executed_at</em> value.</p>\r\n                <p>A <strong>date filter</strong> above the list lets you show only crimes completed within a <strong>From</strong>–<strong>To</strong> date range. Both bounds are inclusive of the whole day.</p>\r\n            </div>\r\n        </div>\r\n        <div class=\"dss-guide-card\">\r\n            <div class=\"dss-guide-card-header\">Join Button Restrictions</div>\r\n            <div class=\"dss-guide-card-body\">\r\n                <p>Join buttons are <strong>disabled</strong> when your CPR is below the minimum your faction set for that role, or when your faction has <strong>blocked</strong> the whole crime.</p>\r\n                <p>Hover (or tap on mobile) a disabled button to see why. Roles marked <strong>UNPAID</strong> by your faction show a tag and have no CPR requirement.</p>\r\n                <p>Crimes your faction hasn't set up yet have no restrictions.</p>\r\n            </div>\r\n        </div>\r\n        <div class=\"dss-guide-card\">\r\n            <div class=\"dss-guide-card-header\">Low CPR Highlighting</div>\r\n            <div class=\"dss-guide-card-body\">\r\n                <p>When enabled, members on the <strong>Recruiting</strong> and <strong>Planning</strong> tabs whose CPR is below the minimum set for their role get a <strong>red outline</strong> and a <em>CPR x / min y</em> strip at the bottom of their slot.</p>\r\n                <p>Open slots, unpaid roles and the Completed tab are ignored. Uses your faction's minimum CPR settings.</p>\r\n                <label style=\"display:flex;align-items:center;gap:8px;margin-top:10px;cursor:pointer;\">\r\n                    <input type=\"checkbox\" id=\"dss-oc-lowcpr-toggle\" style=\"cursor:pointer;\" />\r\n                    <span>Highlight members below minimum CPR</span>\r\n                </label>\r\n                <div id=\"dss-oc-lowcpr-status\" style=\"margin-top:6px;font-size:11px;min-height:16px;\"></div>\r\n            </div>\r\n        </div>\r\n        <div class=\"dss-guide-card\">\r\n            <div class=\"dss-guide-card-header\">Success Chance Display</div>\r\n            <div class=\"dss-guide-card-body\">\r\n                <p>A colour-coded <strong>Success: XX%</strong> badge appears on each crime panel, calculated from the CPR values of all filled slots using the <em>tornprobability.com</em> API.</p>\r\n                <p>Colours range from green (90%+) through yellow/orange to red (&lt;40%).</p>\r\n            </div>\r\n        </div>\r\n            <div class=\"dss-guide-card\">\r\n        <div class=\"dss-guide-card-header\">Third-Party Data Sharing</div>\r\n        <div class=\"dss-guide-card-body\">\r\n            <p>To calculate success chances, this module sends crime <strong>role names</strong> and <strong>CPR success-chance values</strong> (read from the page) to <a href=\"https://tornprobability.com\" target=\"_blank\" style=\"color:var(--link-color,#60a5fa);\">tornprobability.com</a>. Your <strong>API key is never sent</strong> to this service — only the numeric values needed for the calculation.</p>\r\n            <p>This data is shared with the tornprobability service owners under <a href=\"https://www.torn.com/forums.php#/p=threads&f=67&t=16449041&b=0&a=0\" target=\"_blank\" style=\"color:var(--link-color,#60a5fa);\">their terms of service</a>. If you disable this module, no data is sent.</p>\r\n            <p>Your faction's settings come from the <strong>Family X OC service</strong>. To sign in, your API key is sent to it once and checked with Torn; the service <strong>never stores your key</strong>, only your player ID, name and faction ID for the session.</p>\r\n        </div>\r\n        </div>\r\n        <div class=\"dss-guide-card\">\r\n            <div class=\"dss-guide-card-header\">Keyboard Shortcut</div>\r\n            <div class=\"dss-guide-card-body\">\r\n                <p>Press <strong>Ctrl+Shift+P</strong> to force a re-process of all visible crimes (useful if the page updated and sorting didn't trigger).</p>\r\n            </div>\r\n        </div>\r\n    ";
+
+// src/modules/crime-prioritiser/service.js
+	var BASE = "https://familyxocmanagers-production.up.railway.app/api";
+	var CACHE_KEY = "dss_ocp_service";
+	var NOT_ENABLED_TTL = 24 * 3600 * 1e3;
+	var CONFIG_TTL = 10 * 60 * 1e3;
+	var TOKEN_MARGIN = 10 * 60 * 1e3;
+	/** Same rules as the server: lower case, accents stripped, spaces collapsed. */
+	function nameKey(s) {
+		return String(s == null ? "" : s).normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().trim().replace(/\s+/g, " ");
+	}
+	/** Short fingerprint of the API key, so a changed key forces a fresh check. */
+	function keyTag(key) {
+		let h = 5381;
+		for (let i = 0; i < key.length; i++) h = (h << 5) + h + key.charCodeAt(i) >>> 0;
+		return h.toString(36);
+	}
+	function load() {
+		return Storage._get(CACHE_KEY, {});
+	}
+	function save(c) {
+		Storage._set(CACHE_KEY, c);
+	}
+	function header(headers, name) {
+		const m = String(headers || "").match(new RegExp("^" + name + ":\\s*(.+)$", "im"));
+		return m ? m[1].trim() : null;
+	}
+	function rawRequest(method, path, { body, token, ifMatch, ifNoneMatch } = {}) {
+		return new Promise((resolve, reject) => {
+			const headers = { "Accept": "application/json" };
+			if (body !== undefined) headers["Content-Type"] = "application/json";
+			if (token) headers["Authorization"] = "Bearer " + token;
+			if (ifMatch != null) headers["If-Match"] = "\"" + ifMatch + "\"";
+			if (ifNoneMatch) headers["If-None-Match"] = ifNoneMatch;
+			gmRequest({
+				method,
+				url: BASE + path,
+				headers,
+				data: body !== undefined ? JSON.stringify(body) : undefined,
+				timeout: 15e3,
+				onload: (res) => {
+					let data = null;
+					try {
+						data = res.responseText ? JSON.parse(res.responseText) : null;
+					} catch (_) {}
+					resolve({
+						status: res.status,
+						data,
+						etag: header(res.responseHeaders, "etag")
+					});
+				},
+				onerror: () => reject(new Error("Could not reach the OC service")),
+				ontimeout: () => reject(new Error("The OC service took too long to answer"))
+			});
+		});
+	}
+	var ServiceError = class extends Error {
+		constructor(status, code, message) {
+			super(message || "Request failed");
+			this.status = status;
+			this.code = code;
+		}
+	};
+	var refreshing = null;
+	var OcService = {
+		nameKey,
+		/** Cached answer only: is this player's faction set up on the service? */
+		allowed() {
+			const s = Storage.getSettings();
+			if (!s.apiKey) return false;
+			const c = load();
+			return c.enabled === true && c.keyTag === keyTag(s.apiKey);
+		},
+		cache() {
+			return load();
+		},
+		isEditor() {
+			return this.allowed() && !!load().isEditor;
+		},
+		/**
+		* Brings the cache up to date (sign-in, config, catalogue) when it's stale.
+		* Resolves true if allowed() changed, so callers can re-render. Never throws.
+		*/
+		refresh(force = false) {
+			if (!refreshing) {
+				const before = this.allowed();
+				refreshing = this._refresh(force).catch(() => {}).then(() => this.allowed() !== before).finally(() => {
+					refreshing = null;
+				});
+			}
+			return refreshing;
+		},
+		async _refresh(force) {
+			const s = Storage.getSettings();
+			if (!s.apiKey || !s.apiKeyValid) {
+				const c = load();
+				if (c.enabled) save({});
+				return;
+			}
+			let c = load();
+			const tag = keyTag(s.apiKey);
+			if (c.keyTag !== tag) {
+				c = { keyTag: tag };
+				save(c);
+			}
+			const now = Date.now();
+			if (!force && c.enabled === false && now - (c.checkedAt || 0) < NOT_ENABLED_TTL) return;
+			if (!c.token || (c.tokenExp || 0) - now < TOKEN_MARGIN || c.enabled !== true) {
+				await this._signIn(s.apiKey);
+				c = load();
+				if (c.enabled !== true) return;
+			}
+			if (force || !c.config || now - (c.configAt || 0) > CONFIG_TTL) {
+				await this._fetchConfig();
+				await this._fetchCatalogue();
+			}
+		},
+		async _signIn(apiKey) {
+			const r = await rawRequest("POST", "/auth/session", { body: { apiKey } });
+			const c = load();
+			if (r.status === 200 && r.data && r.data.enabled === true) {
+				Object.assign(c, {
+					enabled: true,
+					checkedAt: Date.now(),
+					token: r.data.token,
+					tokenExp: Date.parse(r.data.expiresAt) || Date.now() + 3600 * 1e3,
+					playerId: r.data.playerId,
+					factionId: r.data.factionId,
+					isEditor: !!r.data.isEditor
+				});
+			} else if (r.status === 200 && r.data && r.data.enabled === false || r.status === 401) {
+				Object.assign(c, {
+					enabled: false,
+					checkedAt: Date.now(),
+					token: null,
+					config: null,
+					isEditor: false
+				});
+			} else {
+				throw new ServiceError(r.status, r.data && r.data.error, r.data && r.data.message);
+			}
+			save(c);
+		},
+		/** Authenticated call; signs in again once on 401. Throws ServiceError on failure. */
+		async api(method, path, opts = {}) {
+			let c = load();
+			let r = await rawRequest(method, path, {
+				...opts,
+				token: c.token
+			});
+			if (r.status === 401) {
+				await this._signIn(Storage.getSettings().apiKey);
+				c = load();
+				if (c.enabled !== true) throw new ServiceError(403, "faction_disabled", "Your faction is not set up on the OC service");
+				r = await rawRequest(method, path, {
+					...opts,
+					token: c.token
+				});
+			}
+			if (r.status === 403 && r.data && r.data.error === "faction_disabled") {
+				save({
+					keyTag: c.keyTag,
+					enabled: false,
+					checkedAt: Date.now()
+				});
+			}
+			if (r.status >= 400) throw new ServiceError(r.status, r.data && r.data.error, r.data && r.data.message);
+			return r;
+		},
+		async _fetchConfig() {
+			const c = load();
+			const r = await this.api("GET", "/config", { ifNoneMatch: c.config ? c.configEtag : null });
+			const n = load();
+			if (r.status === 200 && r.data) {
+				n.config = r.data;
+				n.configEtag = r.etag;
+				n.isEditor = !!r.data.isEditor;
+			}
+			n.configAt = Date.now();
+			save(n);
+		},
+		async _fetchCatalogue() {
+			const c = load();
+			const r = await this.api("GET", "/catalogue", { ifNoneMatch: c.catalogue ? c.catalogueEtag : null });
+			const n = load();
+			if (r.status === 200 && r.data) {
+				n.catalogue = r.data;
+				n.catalogueEtag = r.etag;
+			}
+			save(n);
+		},
+		config() {
+			return load().config || null;
+		},
+		catalogue() {
+			const cat = load().catalogue;
+			return cat && Array.isArray(cat.crimes) ? cat.crimes : [];
+		},
+		/**
+		* Lookup used on the crimes page: crime name key → { blocked, difficulty, slots: { labelKey → {minCpr, unpaid} } }.
+		* Only crimes the faction has configured appear; anything else has no restrictions.
+		*/
+		buildLookup() {
+			const out = {};
+			const cfg = this.config();
+			const cat = this.catalogue();
+			const difficulty = {};
+			cat.forEach((cr) => {
+				difficulty[cr.key] = cr.difficulty;
+			});
+			if (!cfg || !cfg.crimes) return {
+				crimes: out,
+				difficulty,
+				rules: []
+			};
+			cat.forEach((cr) => {
+				const setting = cfg.crimes[cr.key];
+				if (!setting) return;
+				const slots = {};
+				cr.slots.forEach((sl) => {
+					const role = setting.roles && setting.roles[sl.id];
+					if (!role) return;
+					slots[nameKey(sl.label)] = {
+						minCpr: role.minCpr == null ? null : role.minCpr,
+						unpaid: role.paid === false
+					};
+				});
+				out[cr.key] = {
+					blocked: !!setting.blocked,
+					slots
+				};
+			});
+			return {
+				crimes: out,
+				difficulty,
+				rules: Array.isArray(cfg.rules) ? cfg.rules : []
+			};
+		},
+		async saveCrime(crimeKey, body) {
+			const r = await this.api("PUT", "/config/crimes/" + encodeURIComponent(crimeKey), {
+				body,
+				ifMatch: this.config()?.version
+			});
+			await this._fetchConfig();
+			return r.data;
+		},
+		async saveRules(rules) {
+			const r = await this.api("PUT", "/config/rules", {
+				body: rules,
+				ifMatch: this.config()?.version
+			});
+			await this._fetchConfig();
+			return r.data;
+		},
+		async copyFrom(factionId) {
+			const r = await this.api("POST", "/config/copy-from/" + encodeURIComponent(factionId), { ifMatch: this.config()?.version });
+			await this._fetchConfig();
+			return r.data;
+		},
+		async editors() {
+			return (await this.api("GET", "/editors")).data || [];
+		},
+		/** Adds an editor by Torn player ID; the service looks up their name. */
+		async addEditor(playerId) {
+			return (await this.api("POST", "/editors", { body: { playerId } })).data || [];
+		},
+		/** Other factions on the service, for "Copy from faction". */
+		async factions() {
+			return (await this.api("GET", "/factions")).data || [];
+		},
+		async removeEditor(playerId) {
+			return (await this.api("DELETE", "/editors/" + encodeURIComponent(playerId))).data || [];
+		},
+		/** The faction's 10 most recent changes. */
+		async audit() {
+			return (await this.api("GET", "/audit?limit=10")).data || [];
+		},
+		async reload() {
+			await this._fetchConfig();
+			await this._fetchCatalogue();
+		}
+	};
+
+// src/modules/crime-prioritiser/settings.js
+	var RULE_INFO = {
+		PAUSED_FIRST: {
+			name: "Paused crimes first",
+			tie: "fewest empty slots, then soonest due"
+		},
+		PAUSING_WITHIN: {
+			name: "Pausing within N hours",
+			tie: "soonest pause first (time left − empty slots × 24h)"
+		},
+		RECRUITING: {
+			name: "Recruiting (no countdown yet)",
+			tie: "most empty slots first"
+		},
+		HIGHEST_DIFFICULTY_MET: {
+			name: "Highest level where member meets min CPR",
+			tie: "highest level, then soonest pause"
+		},
+		EVERYTHING_ELSE: {
+			name: "Everything else",
+			tie: "soonest pause first"
+		}
+	};
+	var RULE_ORDER = [
+		"PAUSED_FIRST",
+		"PAUSING_WITHIN",
+		"RECRUITING",
+		"HIGHEST_DIFFICULTY_MET",
+		"EVERYTHING_ELSE"
+	];
+	var ACTION_LABELS = {
+		CRIME_SAVE: "Saved crime",
+		RULES_SAVE: "Saved priority rules",
+		COPY_FROM: "Copied settings",
+		EDITOR_ADD: "Added editor",
+		EDITOR_REMOVE: "Removed editor",
+		SHEET_IMPORT: "Imported from sheet",
+		FACTION_CREATE: "Faction set up",
+		FACTION_UPDATE: "Faction updated"
+	};
+	var STATUS_LABEL = {
+		ok: "Set",
+		blocked: "Blocked",
+		none: "Not set"
+	};
+	var e = escHtml;
+	function ago(iso) {
+		const t = Date.parse(iso);
+		if (!t) return "";
+		const s = Math.max(0, Math.round((Date.now() - t) / 1e3));
+		if (s < 60) return "just now";
+		if (s < 3600) return Math.floor(s / 60) + "m ago";
+		if (s < 86400) return Math.floor(s / 3600) + "h ago";
+		return Math.floor(s / 86400) + "d ago";
+	}
+	function when(iso) {
+		const d = new Date(iso);
+		return isNaN(d) ? "" : d.toLocaleString(undefined, {
+			day: "numeric",
+			month: "short",
+			hour: "2-digit",
+			minute: "2-digit"
+		});
+	}
+	function clone(x) {
+		return JSON.parse(JSON.stringify(x));
+	}
+	function injectStyles() {
+		if (document.getElementById("dss-ocp-styles")) return;
+		const st = document.createElement("style");
+		st.id = "dss-ocp-styles";
+		st.textContent = `
+.ocp { --bg:#0b1622; --row:#101e2b; --line:#1f3a52; --field:#2a4a66; --text:#e6f1f8; --muted:#8fb3cc; --accent:#00bfff;
+  --h:28px; background:var(--bg); color:var(--text); border-radius:8px; padding:12px; font-size:12px; line-height:1.35;
+  display:flex; flex-direction:column; gap:10px; }
+.ocp.pda { --h:36px; font-size:13px; }
+.ocp * { box-sizing:border-box; }
+.ocp p { margin:0; }
+.ocp button { font:inherit; cursor:pointer; }
+.ocp button:disabled { cursor:not-allowed; opacity:.4; }
+.ocp a { color:var(--accent); }
+.ocp-top { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.ocp-top-info { flex:1; min-width:0; color:var(--muted); }
+.ocp-top-info strong { color:var(--text); font-size:13px; }
+.ocp-link { border:0; background:transparent; color:var(--accent); padding:0 4px; min-height:var(--h); }
+.ocp-tabs { display:flex; border-bottom:1px solid var(--line); overflow-x:auto; }
+.ocp-tab { flex-shrink:0; min-height:calc(var(--h) + 4px); padding:0 10px; border:0; border-bottom:2px solid transparent; background:transparent; color:var(--muted); }
+.ocp-tab.active { border-bottom-color:var(--accent); color:var(--accent); font-weight:600; }
+.ocp-btn { min-height:var(--h); padding:0 10px; border-radius:5px; border:1px solid var(--field); background:transparent; color:#cfe6f5; }
+.ocp-btn:hover:not(:disabled) { border-color:var(--accent); }
+.ocp-btn-primary { background:var(--accent); border-color:var(--accent); color:#04121c; font-weight:700; }
+.ocp-btn-danger { color:#ff9a9a; }
+.ocp-in { background:var(--row); border:1px solid var(--field); border-radius:5px; color:var(--text); font:inherit; min-height:var(--h); padding:0 7px; }
+.ocp.pda .ocp-in { font-size:16px; }
+.ocp input[type=number] { -moz-appearance:textfield; appearance:textfield; }
+.ocp input[type=number]::-webkit-outer-spin-button, .ocp input[type=number]::-webkit-inner-spin-button { -webkit-appearance:none; margin:0; }
+.ocp input[type=checkbox] { width:16px; height:16px; accent-color:var(--accent); margin:0; cursor:pointer; }
+.ocp.pda input[type=checkbox] { width:20px; height:20px; }
+.ocp-toolbar { display:flex; gap:6px; }
+.ocp-toolbar .ocp-search { flex:1; min-width:0; }
+.ocp-list { display:flex; flex-direction:column; border:1px solid var(--line); border-radius:6px; overflow:hidden; }
+.ocp-level { padding:5px 10px; background:#0f1c28; color:#6fb8d8; font-size:10px; font-weight:700; letter-spacing:1.2px; text-transform:uppercase; border-top:1px solid var(--line); }
+.ocp-level:first-child { border-top:0; }
+.ocp-crime { display:flex; align-items:center; gap:8px; width:100%; min-height:calc(var(--h) + 4px); padding:0 10px; border:0; border-top:1px solid var(--line); background:transparent; color:var(--text); text-align:left; }
+.ocp-crime:hover { background:#13283a; }
+.ocp-crime.open { background:#1a3550; }
+.ocp-caret { width:10px; color:var(--muted); flex-shrink:0; }
+.ocp-crime-name { flex:1; min-width:0; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.ocp-crime-meta { color:var(--muted); font-size:11px; flex-shrink:0; }
+.ocp-pill { font-size:10px; font-weight:700; border-radius:999px; padding:1px 7px; flex-shrink:0; }
+.ocp-pill-ok { background:#0f3a2a; color:#7fe0b0; }
+.ocp-pill-blocked { background:#3a1418; color:#ff9a9a; }
+.ocp-pill-none { background:#3a2a0a; color:#f5c56b; }
+.ocp-edit { background:#0d1a26; border-top:1px solid var(--line); padding:8px 10px 10px 28px; display:flex; flex-direction:column; gap:6px; }
+.ocp.pda .ocp-edit { padding-left:10px; }
+.ocp-check { display:flex; align-items:center; gap:7px; cursor:pointer; min-height:var(--h); }
+.ocp-grid { display:grid; grid-template-columns:28px minmax(0,1fr) 64px 52px; column-gap:8px; align-items:center; }
+.ocp-grid > div { display:contents; }
+.ocp-grid-hd span { font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:.8px; padding-bottom:2px; }
+.ocp-grid .ocp-in { width:100%; text-align:center; }
+.ocp-grid .ocp-r { min-height:calc(var(--h) + 2px); display:flex; align-items:center; }
+.ocp-slot { color:var(--muted); font-size:11px; }
+.ocp-role-name { gap:4px 6px; flex-wrap:wrap; }
+.ocp-tag { font-size:9px; font-weight:700; letter-spacing:.6px; color:#1a1205; background:#f0a040; border-radius:3px; padding:0 4px; }
+.ocp-bar { display:flex; align-items:center; gap:6px; justify-content:flex-end; margin-top:2px; }
+.ocp-bar-note { flex:1; color:var(--muted); font-size:11px; }
+.ocp-bar-note.dirty { color:#f5c56b; }
+.ocp-note { color:var(--muted); font-size:11px; line-height:1.45; }
+.ocp-rules { display:flex; flex-direction:column; border:1px solid var(--line); border-radius:6px; overflow:hidden; }
+.ocp-rule { display:flex; align-items:center; gap:8px; padding:6px 8px; border-top:1px solid var(--line); min-height:calc(var(--h) + 12px); }
+.ocp-rule:first-child { border-top:0; }
+.ocp-rule-n { width:20px; height:20px; border-radius:999px; background:var(--accent); color:#04121c; font-weight:700; font-size:11px; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+.ocp-rule-main { flex:1; min-width:0; }
+.ocp-rule-name { font-weight:600; display:flex; align-items:center; gap:5px; flex-wrap:wrap; }
+.ocp-rule-name .ocp-in { width:52px; text-align:center; min-height:24px; }
+.ocp-rule-tie { color:var(--muted); font-size:11px; }
+.ocp-ico { width:var(--h); height:var(--h); border-radius:5px; border:1px solid var(--field); background:transparent; color:#cfe6f5; flex-shrink:0; padding:0; }
+.ocp-ico:hover:not(:disabled) { border-color:var(--accent); }
+.ocp-row { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+.ocp-row .ocp-grow { flex:1; min-width:0; }
+.ocp-item { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 10px; border-top:1px solid var(--line); }
+.ocp-item:first-child { border-top:0; }
+.ocp-box { border:1px solid var(--line); border-radius:6px; overflow:hidden; }
+.ocp-msg { padding:6px 10px; border-radius:5px; font-size:12px; }
+.ocp-msg:empty { display:none; }
+.ocp-msg.ok { color:#7fe0b0; background:#0f3a2a; } .ocp-msg.err { color:#ff9a9a; background:#3a1418; }
+#dss-ocp-card > summary::-webkit-details-marker { display:none; }
+#dss-ocp-card:not([open]) > summary { border-bottom:0; }
+.ocp-copy { display:flex; gap:6px; align-items:center; flex-wrap:wrap; padding:8px 10px; border:1px solid var(--line); border-radius:6px; background:#0d1a26; }
+`;
+		document.head.appendChild(st);
+	}
+	/** Mounts the settings UI into the guide card, once per render of the guide. Safe to call repeatedly. */
+	var OPEN_KEY = "dss_ocp_settings_open";
+	/** Collapsible card: remembers open/closed between visits. */
+	function wireCollapse() {
+		const card = document.getElementById("dss-ocp-card");
+		if (!card || card.dataset.wired) return;
+		card.dataset.wired = "1";
+		card.open = GM_getValue(OPEN_KEY, "1") === "1";
+		const arrow = card.querySelector(".dss-ocp-arrow");
+		const sync = () => {
+			if (arrow) arrow.textContent = card.open ? "▾" : "▸";
+		};
+		sync();
+		card.addEventListener("toggle", () => {
+			GM_setValue(OPEN_KEY, card.open ? "1" : "0");
+			sync();
+		});
+	}
+	function mountSettings() {
+		wireCollapse();
+		const host = document.getElementById("dss-ocp-admin");
+		if (!host || host.dataset.mounted) return;
+		host.dataset.mounted = "1";
+		injectStyles();
+		if (!OcService.allowed()) {
+			host.innerHTML = "<p>Your faction isn't set up on the Family X OC service.</p>";
+			return;
+		}
+		if (!OcService.isEditor()) {
+			host.innerHTML = "<p>Your faction's OC editors set the minimum CPR, blocked crimes and priority order. Ask one of them if something looks wrong.</p>";
+			OcService.reload().then(() => {
+				if (OcService.isEditor() && document.body.contains(host)) {
+					delete host.dataset.mounted;
+					mountSettings();
+				}
+			}).catch(() => {});
+			return;
+		}
+		new SettingsUI(host).start();
+	}
+	var SettingsUI = class {
+		constructor(host) {
+			this.host = host;
+			this.tab = "crimes";
+			this.search = "";
+			this.level = "all";
+			this.filter = "all";
+			this.open = null;
+			this.draft = null;
+			this.rulesDraft = null;
+			this.editorList = null;
+			this.auditList = null;
+			this.confirm = null;
+			this.copyId = "";
+			this.factionList = null;
+			this.busy = false;
+			this.msg = {
+				text: "",
+				kind: ""
+			};
+		}
+		async start() {
+			this.host.innerHTML = "<div class=\"ocp\"><p class=\"ocp-note\">Loading your faction's settings…</p></div>";
+			try {
+				await OcService.reload();
+			} catch (err) {
+				this.msg = {
+					text: "Couldn't load the latest settings (" + err.message + "). Showing the saved copy.",
+					kind: "err"
+				};
+			}
+			this.root = document.createElement("div");
+			this.root.className = "ocp" + (IS_PDA ? " pda" : "");
+			this.host.innerHTML = "";
+			this.host.appendChild(this.root);
+			this.root.addEventListener("click", (ev) => this.onClick(ev));
+			this.root.addEventListener("input", (ev) => this.onInput(ev));
+			this.root.addEventListener("change", (ev) => this.onChange(ev));
+			this.render();
+		}
+		cfg() {
+			return OcService.config() || {
+				crimes: {},
+				rules: []
+			};
+		}
+		crimes() {
+			return OcService.catalogue();
+		}
+		crimeByKey(key) {
+			return this.crimes().find((c) => c.key === key) || null;
+		}
+		status(key) {
+			const s = this.cfg().crimes[key];
+			if (!s) return "none";
+			return s.blocked ? "blocked" : "ok";
+		}
+		draftFrom(key) {
+			const crime = this.crimeByKey(key);
+			const s = this.cfg().crimes[key] || {
+				blocked: false,
+				roles: {}
+			};
+			const roles = {};
+			(crime ? crime.slots : []).forEach((sl) => {
+				const r = s.roles[sl.id];
+				roles[sl.id] = {
+					minCpr: r && r.minCpr != null ? r.minCpr : null,
+					paid: r ? r.paid !== false : true
+				};
+			});
+			return {
+				blocked: !!s.blocked,
+				roles
+			};
+		}
+		dirtyCrime() {
+			return !!(this.draft && this.open) && JSON.stringify(this.draft) !== JSON.stringify(this.draftFrom(this.open));
+		}
+		dirtyRules() {
+			return !!this.rulesDraft && JSON.stringify(this.rulesDraft) !== JSON.stringify(this.cfg().rules || []);
+		}
+		flash(text, kind = "ok") {
+			this.msg = {
+				text,
+				kind
+			};
+			const m = this.root && this.root.querySelector(".ocp-msg");
+			if (m) {
+				m.textContent = text;
+				m.className = "ocp-msg " + kind;
+			}
+		}
+		render() {
+			const cfg = this.cfg();
+			const fetched = (OcService.cache().catalogue || {}).fetchedAt;
+			const tabs = [
+				["crimes", "Crimes"],
+				["rules", "Priority rules"],
+				["editors", "Editors"],
+				["audit", "Audit log"]
+			];
+			const copyOpen = this.confirm === "copy-open" || this.confirm === "copy-confirm";
+			this.root.innerHTML = `
+            <div class="ocp-top">
+                <div class="ocp-top-info"><strong>${e(cfg.name || "Your faction")}</strong> · ${this.crimes().length} crimes${fetched ? " · list updated " + e(ago(fetched)) : ""}</div>
+                <button type="button" class="ocp-link" data-act="copy-open">${copyOpen ? "Close copy" : "Copy from faction"}</button>
+                <button type="button" class="ocp-link" data-act="reload">Refresh</button>
+            </div>
+            ${copyOpen ? this.renderCopy() : ""}
+            <div class="ocp-tabs" role="tablist">
+                ${tabs.map(([id, label]) => `<button type="button" class="ocp-tab${this.tab === id ? " active" : ""}" data-tab="${id}">${label}</button>`).join("")}
+            </div>
+            <div class="ocp-msg ${this.msg.kind}">${e(this.msg.text)}</div>
+            <div class="ocp-body">${this.renderTab()}</div>`;
+		}
+		renderCopy() {
+			const confirming = this.confirm === "copy-confirm";
+			if (!this.factionList) {
+				if (!this.factionsLoading) this.loadFactions();
+				return "<div class=\"ocp-copy\"><span class=\"ocp-note\">Loading factions…</span></div>";
+			}
+			if (!this.factionList.length) {
+				return "<div class=\"ocp-copy\"><span class=\"ocp-note\">No other factions are using the service yet.</span></div>";
+			}
+			const picked = this.copyId || String(this.factionList[0].factionId);
+			return `
+            <div class="ocp-copy">
+                <span class="ocp-note">Copy blocked crimes, min CPR and paid settings from</span>
+                <select class="ocp-in" data-field="copy-id" aria-label="Faction to copy from">
+                    ${this.factionList.map((f) => `<option value="${e(f.factionId)}"${String(f.factionId) === picked ? " selected" : ""}>${e(f.name)}</option>`).join("")}
+                </select>
+                <button type="button" class="ocp-btn ${confirming ? "ocp-btn-danger" : "ocp-btn-primary"}" data-act="copy-run">${confirming ? "Replace all? Click to confirm" : "Copy"}</button>
+            </div>`;
+		}
+		async loadFactions() {
+			this.factionsLoading = true;
+			try {
+				this.factionList = await OcService.factions();
+			} catch (err) {
+				this.factionList = [];
+				this.flash(err.message, "err");
+			}
+			this.factionsLoading = false;
+			if (this.confirm === "copy-open" || this.confirm === "copy-confirm") this.render();
+		}
+		renderTab() {
+			if (this.tab === "rules") return this.renderRules();
+			if (this.tab === "editors") return this.renderEditors();
+			if (this.tab === "audit") return this.renderAudit();
+			return this.renderCrimes();
+		}
+		rerenderBody() {
+			const body = this.root.querySelector(".ocp-body");
+			if (body) body.innerHTML = this.renderTab();
+		}
+		filteredCrimes() {
+			const q = this.search.trim().toLowerCase();
+			return this.crimes().filter((c) => this.level === "all" || String(c.difficulty) === this.level).filter((c) => !q || c.name.toLowerCase().includes(q)).filter((c) => this.filter === "all" || this.status(c.key) === this.filter).sort((a, b) => a.difficulty - b.difficulty || a.name.localeCompare(b.name));
+		}
+		renderCrimes() {
+			const all = this.crimes();
+			const counts = {
+				none: 0,
+				blocked: 0
+			};
+			all.forEach((c) => {
+				const s = this.status(c.key);
+				if (counts[s] != null) counts[s]++;
+			});
+			const levels = [...new Set(all.map((c) => c.difficulty))].sort((a, b) => a - b);
+			const opt = (v, label, cur) => `<option value="${v}"${cur === v ? " selected" : ""}>${label}</option>`;
+			return `
+            <div style="display:flex;flex-direction:column;gap:8px">
+                <div class="ocp-toolbar">
+                    <input type="search" class="ocp-in ocp-search" data-field="search" value="${e(this.search)}" placeholder="Search crimes" aria-label="Search crimes">
+                    <select class="ocp-in" data-field="level" aria-label="Level">
+                        ${opt("all", "All levels", this.level)}${levels.map((l) => opt(String(l), "Level " + l, this.level)).join("")}
+                    </select>
+                    <select class="ocp-in" data-field="filter" aria-label="Status">
+                        ${opt("all", "Any status", this.filter)}${opt("none", "Not set (" + counts.none + ")", this.filter)}${opt("blocked", "Blocked (" + counts.blocked + ")", this.filter)}${opt("ok", "Set", this.filter)}
+                    </select>
+                </div>
+                <div class="ocp-list">${this.renderCrimeList()}</div>
+                <div class="ocp-note">Click a crime to edit it. Empty Min CPR = no requirement. Unpaid slots show the UNPAID tag and have no CPR requirement.</div>
+            </div>`;
+		}
+		renderCrimeList() {
+			const rows = this.filteredCrimes();
+			if (!rows.length) return "<div class=\"ocp-item ocp-note\">No crimes match.</div>";
+			let html = "";
+			rows.forEach((c, i) => {
+				if (i === 0 || rows[i - 1].difficulty !== c.difficulty) html += `<div class="ocp-level">Level ${c.difficulty}</div>`;
+				const st = this.status(c.key);
+				const isOpen = this.open === c.key;
+				html += `
+                <button type="button" class="ocp-crime${isOpen ? " open" : ""}" data-crime="${e(c.key)}" aria-expanded="${isOpen}">
+                    <span class="ocp-caret" aria-hidden="true">${isOpen ? "▾" : "▸"}</span>
+                    <span class="ocp-crime-name">${e(c.name)}</span>
+                    <span class="ocp-crime-meta">${c.slots.length} roles</span>
+                    <span class="ocp-pill ocp-pill-${st}">${STATUS_LABEL[st]}</span>
+                </button>
+                ${isOpen ? this.renderEditor(c) : ""}`;
+			});
+			return html;
+		}
+		renderEditor(crime) {
+			const d = this.draft;
+			const roles = crime.slots.map((sl) => {
+				const r = d.roles[sl.id];
+				return `<div>
+                    <span class="ocp-r ocp-slot">${e(sl.id)}</span>
+                    <span class="ocp-r ocp-role-name">${e(sl.label)}${r.paid ? "" : "<span class=\"ocp-tag\">UNPAID</span>"}</span>
+                    <span class="ocp-r"><input type="number" min="0" max="100" class="ocp-in" data-slot-cpr="${e(sl.id)}" value="${r.minCpr == null ? "" : r.minCpr}" placeholder="–" aria-label="Min CPR for ${e(sl.label)}"></span>
+                    <label class="ocp-r" style="gap:5px;cursor:pointer"><input type="checkbox" data-slot-paid="${e(sl.id)}"${r.paid ? " checked" : ""} aria-label="${e(sl.label)} is paid"><span class="ocp-slot">Paid</span></label>
+                </div>`;
+			}).join("");
+			const dirty = this.dirtyCrime();
+			const note = dirty ? "Unsaved changes" : this.status(crime.key) === "none" ? "Not set yet: no restrictions until you save" : crime.prerequisite ? "Needs " + crime.prerequisite + " first" : "";
+			return `
+            <div class="ocp-edit">
+                <label class="ocp-check"><input type="checkbox" data-field="blocked"${d.blocked ? " checked" : ""}><span><strong>Block this crime</strong> <span class="ocp-note">— no role can be joined, sorted last</span></span></label>
+                <div class="ocp-grid">
+                    <div class="ocp-grid-hd"><span>Slot</span><span>Role</span><span style="text-align:center">Min CPR</span><span></span></div>
+                    ${roles}
+                </div>
+                <div class="ocp-bar">
+                    <span class="ocp-bar-note${dirty ? " dirty" : ""}" data-dirty>${e(note)}</span>
+                    <button type="button" class="ocp-btn" data-act="crime-discard"${dirty ? "" : " disabled"}>Discard</button>
+                    <button type="button" class="ocp-btn ocp-btn-primary" data-act="crime-save"${this.busy || !dirty ? " disabled" : ""}>Save</button>
+                </div>
+            </div>`;
+		}
+		renderRules() {
+			if (!this.rulesDraft) this.rulesDraft = clone(this.cfg().rules || []);
+			const rules = this.rulesDraft;
+			const used = new Set(rules.map((r) => r.type));
+			const unused = RULE_ORDER.filter((t) => !used.has(t));
+			const rows = rules.map((r, i) => {
+				const info = RULE_INFO[r.type] || {
+					name: r.type,
+					tie: ""
+				};
+				const name = r.type === "PAUSING_WITHIN" ? `Pausing within <input type="number" min="1" max="168" class="ocp-in" data-rule-hours="${i}" value="${e(r.params && r.params.hours || 24)}" aria-label="Hours"> hours` : e(info.name);
+				return `
+                <div class="ocp-rule">
+                    <span class="ocp-rule-n">${i + 1}</span>
+                    <span class="ocp-rule-main"><span class="ocp-rule-name">${name}</span><span class="ocp-rule-tie">Then ${e(info.tie)}</span></span>
+                    <button type="button" class="ocp-ico" data-rule-up="${i}" aria-label="Move up"${i === 0 ? " disabled" : ""}>↑</button>
+                    <button type="button" class="ocp-ico" data-rule-down="${i}" aria-label="Move down"${i === rules.length - 1 ? " disabled" : ""}>↓</button>
+                    <button type="button" class="ocp-ico ocp-btn-danger" data-rule-del="${i}" aria-label="Remove rule">✕</button>
+                </div>`;
+			}).join("");
+			const dirty = this.dirtyRules();
+			return `
+            <div style="display:flex;flex-direction:column;gap:8px">
+                <div class="ocp-note">The Recruiting list shows crimes matching rule 1 first, then rule 2, and so on. Blocked crimes always go last; with no rules, Torn's order is kept.</div>
+                <div class="ocp-rules">${rows || "<div class=\"ocp-rule ocp-note\">No rules: members see Torn's normal order.</div>"}</div>
+                <div class="ocp-row">
+                    ${unused.length ? `
+                    <select class="ocp-in ocp-grow" data-field="rule-add" aria-label="Rule to add">
+                        ${unused.map((t) => `<option value="${t}">${e(RULE_INFO[t].name)}</option>`).join("")}
+                    </select>
+                    <button type="button" class="ocp-btn" data-act="rule-add">+ Add rule</button>` : "<span class=\"ocp-note ocp-grow\">All rule types are in use.</span>"}
+                </div>
+                <div class="ocp-bar">
+                    <span class="ocp-bar-note${dirty ? " dirty" : ""}">${dirty ? "Unsaved changes" : ""}</span>
+                    <button type="button" class="ocp-btn" data-act="rules-discard"${dirty ? "" : " disabled"}>Discard</button>
+                    <button type="button" class="ocp-btn ocp-btn-primary" data-act="rules-save"${this.busy || !dirty ? " disabled" : ""}>Save</button>
+                </div>
+            </div>`;
+		}
+		renderEditors() {
+			if (!this.editorList) {
+				this.loadEditors();
+				return "<div class=\"ocp-note\">Loading editors…</div>";
+			}
+			const me = OcService.cache().playerId;
+			const last = this.editorList.length <= 1;
+			const rows = this.editorList.map((ed) => {
+				const confirming = this.confirm === "remove-" + ed.playerId;
+				return `
+                <div class="ocp-item">
+                    <span><a href="/profiles.php?XID=${e(ed.playerId)}">${e(ed.playerName || "Player")} [${e(ed.playerId)}]</a>${ed.playerId === me ? " <span class=\"ocp-note\">(you)</span>" : ""}
+                        <span class="ocp-note"> · added ${e(when(ed.addedAt))}</span></span>
+                    <button type="button" class="ocp-btn ocp-btn-danger" data-editor-del="${e(ed.playerId)}"${last ? " disabled" : ""}>${confirming ? "Confirm" : "Remove"}</button>
+                </div>`;
+			}).join("");
+			return `
+            <div style="display:flex;flex-direction:column;gap:8px">
+                <div class="ocp-note">Editors can change crimes, rules and this list for your faction.${last ? " Add another editor before removing yourself." : ""}</div>
+                <div class="ocp-box">${rows}</div>
+                <div class="ocp-row">
+                    <input type="number" class="ocp-in ocp-grow" data-field="editor-id" placeholder="Torn player ID, e.g. 1561637" aria-label="Torn player ID">
+                    <button type="button" class="ocp-btn ocp-btn-primary" data-act="editor-add">+ Add editor</button>
+                </div>
+            </div>`;
+		}
+		renderAudit() {
+			if (!this.auditList) {
+				this.loadAudit();
+				return "<div class=\"ocp-note\">Loading audit log…</div>";
+			}
+			const rows = this.auditList.map((a) => `
+            <div class="ocp-item" style="justify-content:flex-start">
+                <span><strong>${e(ACTION_LABELS[a.action] || a.action)}</strong>${this.auditSummary(a)}
+                    <span class="ocp-note"> · ${e(a.actorName || "Admin")}, ${e(when(a.at))}</span></span>
+            </div>`).join("");
+			return `
+            <div style="display:flex;flex-direction:column;gap:8px">
+                <div class="ocp-note">Your faction's last 10 changes.</div>
+                <div class="ocp-box">${rows || "<div class=\"ocp-item ocp-note\">Nothing logged yet.</div>"}</div>
+            </div>`;
+		}
+		auditSummary(a) {
+			const d = a.detail || {};
+			if (a.action === "CRIME_SAVE" && d.crime) return " — " + e(d.crime) + (d.after && d.after.blocked ? " (blocked)" : "");
+			if (a.action === "RULES_SAVE" && Array.isArray(d.after)) return " — " + e(d.after.map((r) => (RULE_INFO[r.type] || { name: r.type }).name).join(" → ") || "none");
+			if ((a.action === "EDITOR_ADD" || a.action === "EDITOR_REMOVE") && d.playerId) return " — " + e(d.playerName || "") + " [" + e(d.playerId) + "]";
+			if (a.action === "COPY_FROM" && d.sourceFactionId) return " — from faction " + e(d.sourceFactionId);
+			return "";
+		}
+		async loadEditors() {
+			try {
+				this.editorList = await OcService.editors();
+			} catch (err) {
+				this.editorList = [];
+				this.flash(err.message, "err");
+			}
+			if (this.tab === "editors") this.rerenderBody();
+		}
+		async loadAudit() {
+			try {
+				this.auditList = await OcService.audit();
+			} catch (err) {
+				this.auditList = [];
+				this.flash(err.message, "err");
+			}
+			if (this.tab === "audit") this.rerenderBody();
+		}
+		updateCrimeBar() {
+			const dirty = this.dirtyCrime();
+			const note = this.root.querySelector("[data-dirty]");
+			if (note) {
+				note.classList.toggle("dirty", dirty);
+				note.textContent = dirty ? "Unsaved changes" : "";
+			}
+			const save = this.root.querySelector("[data-act=\"crime-save\"]");
+			const discard = this.root.querySelector("[data-act=\"crime-discard\"]");
+			if (save) save.disabled = this.busy || !dirty;
+			if (discard) discard.disabled = !dirty;
+		}
+		updateRulesBar() {
+			const dirty = this.dirtyRules();
+			const note = this.root.querySelector(".ocp-bar-note");
+			if (note) {
+				note.classList.toggle("dirty", dirty);
+				note.textContent = dirty ? "Unsaved changes" : "";
+			}
+			const save = this.root.querySelector("[data-act=\"rules-save\"]");
+			const discard = this.root.querySelector("[data-act=\"rules-discard\"]");
+			if (save) save.disabled = this.busy || !dirty;
+			if (discard) discard.disabled = !dirty;
+		}
+		onInput(ev) {
+			const t = ev.target;
+			if (t.dataset.field === "search") {
+				this.search = t.value;
+				const list = this.root.querySelector(".ocp-list");
+				if (list) list.innerHTML = this.renderCrimeList();
+				return;
+			}
+			if (t.dataset.field === "copy-id" && t.tagName !== "SELECT") {
+				this.copyId = t.value;
+				if (this.confirm === "copy-confirm") {
+					this.confirm = "copy-open";
+					const b = this.root.querySelector("[data-act=\"copy-run\"]");
+					if (b) {
+						b.textContent = "Copy";
+						b.className = "ocp-btn ocp-btn-primary";
+					}
+				}
+				return;
+			}
+			if (t.dataset.slotCpr && this.draft) {
+				const v = t.value.trim();
+				const n = parseInt(v, 10);
+				this.draft.roles[t.dataset.slotCpr].minCpr = v === "" || isNaN(n) ? null : Math.max(0, Math.min(100, n));
+				this.updateCrimeBar();
+				return;
+			}
+			if (t.dataset.ruleHours != null && this.rulesDraft) {
+				const n = parseInt(t.value, 10);
+				this.rulesDraft[+t.dataset.ruleHours].params = { hours: isNaN(n) ? 24 : n };
+				this.updateRulesBar();
+			}
+		}
+		onChange(ev) {
+			const t = ev.target;
+			if (t.dataset.field === "level") {
+				this.level = t.value;
+				this.rerenderBody();
+				return;
+			}
+			if (t.dataset.field === "copy-id") {
+				this.copyId = t.value;
+				if (this.confirm === "copy-confirm") {
+					this.confirm = "copy-open";
+					this.render();
+				}
+				return;
+			}
+			if (t.dataset.field === "filter") {
+				this.filter = t.value;
+				this.rerenderBody();
+				return;
+			}
+			if (t.dataset.field === "blocked" && this.draft) {
+				this.draft.blocked = t.checked;
+				this.updateCrimeBar();
+				return;
+			}
+			if (t.dataset.slotPaid && this.draft) {
+				this.draft.roles[t.dataset.slotPaid].paid = t.checked;
+				const name = t.closest("div") && t.closest("div").querySelector(".ocp-role-name");
+				if (name) {
+					const tag = name.querySelector(".ocp-tag");
+					if (t.checked && tag) tag.remove();
+					if (!t.checked && !tag) name.insertAdjacentHTML("beforeend", "<span class=\"ocp-tag\">UNPAID</span>");
+				}
+				this.updateCrimeBar();
+			}
+		}
+		onClick(ev) {
+			const b = ev.target.closest("button");
+			if (!b || !this.root.contains(b)) return;
+			const d = b.dataset;
+			if (d.tab) {
+				if (this.dirtyCrime() && this.confirm !== "leave-" + d.tab) {
+					this.confirm = "leave-" + d.tab;
+					this.flash("This crime has unsaved changes. Click the tab again to discard them.", "err");
+					return;
+				}
+				if (this.tab === "rules" && d.tab !== "rules" && this.dirtyRules() && this.confirm !== "leave-" + d.tab) {
+					this.confirm = "leave-" + d.tab;
+					this.flash("The rules have unsaved changes. Click the tab again to discard them.", "err");
+					return;
+				}
+				this.confirm = null;
+				this.open = null;
+				this.draft = null;
+				if (d.tab !== "rules") this.rulesDraft = null;
+				this.tab = d.tab;
+				if (d.tab === "audit") this.auditList = null;
+				this.msg = {
+					text: "",
+					kind: ""
+				};
+				this.render();
+				return;
+			}
+			if (d.crime) {
+				if (this.open === d.crime) {
+					if (this.dirtyCrime() && this.confirm !== "close-" + d.crime) {
+						this.confirm = "close-" + d.crime;
+						this.flash("Unsaved changes. Click the crime again to close without saving.", "err");
+						return;
+					}
+					this.open = null;
+					this.draft = null;
+				} else {
+					if (this.dirtyCrime() && this.confirm !== "switch-" + d.crime) {
+						this.confirm = "switch-" + d.crime;
+						this.flash("Unsaved changes on the open crime. Click again to discard them.", "err");
+						return;
+					}
+					this.open = d.crime;
+					this.draft = this.draftFrom(d.crime);
+				}
+				this.confirm = null;
+				this.flash("", "");
+				const list = this.root.querySelector(".ocp-list");
+				if (list) list.innerHTML = this.renderCrimeList();
+				return;
+			}
+			if (d.ruleUp != null) {
+				this.moveRule(+d.ruleUp, -1);
+				return;
+			}
+			if (d.ruleDown != null) {
+				this.moveRule(+d.ruleDown, 1);
+				return;
+			}
+			if (d.ruleDel != null) {
+				this.rulesDraft.splice(+d.ruleDel, 1);
+				this.rerenderBody();
+				return;
+			}
+			if (d.editorDel) {
+				this.removeEditor(Number(d.editorDel));
+				return;
+			}
+			switch (d.act) {
+				case "crime-discard":
+					if (this.open) {
+						this.draft = this.draftFrom(this.open);
+						const list = this.root.querySelector(".ocp-list");
+						if (list) list.innerHTML = this.renderCrimeList();
+					}
+					break;
+				case "crime-save":
+					this.saveCrime();
+					break;
+				case "rule-add": {
+					const sel = this.root.querySelector("[data-field=\"rule-add\"]");
+					if (!sel) break;
+					this.rulesDraft.push(sel.value === "PAUSING_WITHIN" ? {
+						type: sel.value,
+						params: { hours: 24 }
+					} : {
+						type: sel.value,
+						params: {}
+					});
+					this.rerenderBody();
+					break;
+				}
+				case "rules-discard":
+					this.rulesDraft = clone(this.cfg().rules || []);
+					this.rerenderBody();
+					break;
+				case "rules-save":
+					this.saveRules();
+					break;
+				case "editor-add":
+					this.addEditor();
+					break;
+				case "reload":
+					this.reloadAll();
+					break;
+				case "copy-open":
+					this.confirm = this.confirm === "copy-open" || this.confirm === "copy-confirm" ? null : "copy-open";
+					this.render();
+					break;
+				case "copy-run":
+					this.copyFrom();
+					break;
+			}
+		}
+		moveRule(i, dir) {
+			const j = i + dir;
+			if (j < 0 || j >= this.rulesDraft.length) return;
+			[this.rulesDraft[i], this.rulesDraft[j]] = [this.rulesDraft[j], this.rulesDraft[i]];
+			this.rerenderBody();
+		}
+		/** Runs a save, keeps the list where it was, and shows the outcome. */
+		async run(fn, okText) {
+			if (this.busy) return;
+			this.busy = true;
+			const list = this.root.querySelector(".ocp-list");
+			const scroll = window.scrollY;
+			try {
+				await fn();
+				this.msg = {
+					text: typeof okText === "function" ? okText() : okText,
+					kind: "ok"
+				};
+			} catch (err) {
+				if (err.status === 409) {
+					await OcService.reload().catch(() => {});
+					if (this.open) this.draft = this.draftFrom(this.open);
+					this.rulesDraft = null;
+					this.msg = {
+						text: "Someone else saved changes first. The latest settings are loaded; make your change again.",
+						kind: "err"
+					};
+				} else {
+					this.msg = {
+						text: err.message || "Something went wrong",
+						kind: "err"
+					};
+				}
+			} finally {
+				this.busy = false;
+				this.render();
+				if (list) window.scrollTo(0, scroll);
+			}
+		}
+		saveCrime() {
+			const key = this.open;
+			const body = clone(this.draft);
+			const name = this.crimeByKey(key)?.name || "crime";
+			return this.run(async () => {
+				await OcService.saveCrime(key, body);
+				this.draft = this.draftFrom(key);
+			}, "Saved " + name + ". Members get it within 10 minutes, or on their next page reload.");
+		}
+		saveRules() {
+			const rules = clone(this.rulesDraft).map((r) => r.type === "PAUSING_WITHIN" ? {
+				type: r.type,
+				params: { hours: Number(r.params?.hours) || 24 }
+			} : {
+				type: r.type,
+				params: {}
+			});
+			return this.run(async () => {
+				await OcService.saveRules(rules);
+				this.rulesDraft = clone(this.cfg().rules || []);
+			}, "Priority rules saved.");
+		}
+		copyFrom() {
+			const id = parseInt(this.copyId || this.factionList && this.factionList[0] && this.factionList[0].factionId, 10);
+			if (!id) {
+				this.flash("Pick a faction to copy from.", "err");
+				return;
+			}
+			const source = (this.factionList || []).find((f) => f.factionId === id);
+			if (this.confirm !== "copy-confirm") {
+				this.confirm = "copy-confirm";
+				this.render();
+				return;
+			}
+			return this.run(async () => {
+				await OcService.copyFrom(id);
+				this.confirm = null;
+				if (this.open) this.draft = this.draftFrom(this.open);
+			}, "Crime settings copied from " + (source ? source.name : "faction " + id) + ". Your rules were not changed.");
+		}
+		addEditor() {
+			this.lastAdded = null;
+			const id = parseInt(this.root.querySelector("[data-field=\"editor-id\"]")?.value, 10);
+			if (!id) {
+				this.flash("Enter the Torn player ID to add.", "err");
+				return;
+			}
+			return this.run(async () => {
+				this.editorList = await OcService.addEditor(id);
+				const added = this.editorList.find((ed) => ed.playerId === id);
+				this.lastAdded = added && added.playerName ? added.playerName + " [" + id + "]" : "Player " + id;
+			}, () => this.lastAdded + " added as an editor.");
+		}
+		removeEditor(id) {
+			if (this.confirm !== "remove-" + id) {
+				this.confirm = "remove-" + id;
+				this.rerenderBody();
+				return;
+			}
+			this.confirm = null;
+			return this.run(async () => {
+				this.editorList = await OcService.removeEditor(id);
+			}, "Editor removed.");
+		}
+		reloadAll() {
+			return this.run(async () => {
+				await OcService.reload();
+				if (this.open && !this.dirtyCrime()) this.draft = this.draftFrom(this.open);
+				if (!this.dirtyRules()) this.rulesDraft = null;
+				this.editorList = null;
+				this.auditList = null;
+				this.factionList = null;
+			}, "Latest settings loaded.");
+		}
+	};
+
+// src/modules/crime-prioritiser/rules.js
+	var HOUR = 3600;
+	var hasCountdown = (it) => it.timeToPause != null && isFinite(it.timeToPause);
+	var byNum = (x, y, dir = 1) => {
+		const ax = x == null || !isFinite(x) ? Infinity : x;
+		const ay = y == null || !isFinite(y) ? Infinity : y;
+		return ax === ay ? 0 : ax < ay ? -dir : dir;
+	};
+	var RULES = {
+		PAUSED_FIRST: {
+			matches: (it) => it.paused,
+			cmp: (a, b) => a.empty - b.empty || byNum(a.remaining, b.remaining)
+		},
+		PAUSING_WITHIN: {
+			matches: (it, p) => !it.paused && hasCountdown(it) && it.timeToPause < (Number(p.hours) || 24) * HOUR,
+			cmp: (a, b) => byNum(a.timeToPause, b.timeToPause) || a.empty - b.empty
+		},
+		RECRUITING: {
+			matches: (it) => !it.paused && !hasCountdown(it),
+			cmp: (a, b) => b.empty - a.empty || byNum(a.remaining, b.remaining)
+		},
+		HIGHEST_DIFFICULTY_MET: {
+			matches: (it) => it.meetsMin,
+			cmp: (a, b) => byNum(b.difficulty, a.difficulty) || byNum(a.timeToPause, b.timeToPause)
+		},
+		EVERYTHING_ELSE: {
+			matches: () => true,
+			cmp: (a, b) => byNum(a.timeToPause, b.timeToPause) || a.empty - b.empty
+		}
+	};
+	/** Index of the first rule a crime matches; rules.length when none do. */
+	function ruleTier(item, rules) {
+		for (let i = 0; i < rules.length; i++) {
+			const r = RULES[rules[i].type];
+			if (r && r.matches(item, rules[i].params || {})) return i;
+		}
+		return rules.length;
+	}
+	/** Sorts open crimes by the faction's rules. Blocked go last; no rules keeps Torn's order. */
+	function sortByRules(items, rules) {
+		const open = items.filter((it) => !it.blocked);
+		const blocked = items.filter((it) => it.blocked);
+		if (!rules.length) return {
+			ordered: [...open, ...blocked],
+			ranked: false
+		};
+		open.forEach((it) => {
+			it.tier = ruleTier(it, rules);
+		});
+		open.sort((a, b) => {
+			if (a.tier !== b.tier) return a.tier - b.tier;
+			const rule = a.tier < rules.length ? RULES[rules[a.tier].type] : RULES.EVERYTHING_ELSE;
+			return rule.cmp(a, b);
+		});
+		return {
+			ordered: [...open, ...blocked],
+			ranked: true
+		};
+	}
 
 // src/modules/crime-prioritiser/index.js
 	registerModule("crime-prioritiser", {
 		name: "Faction OC Prioritiser",
-		version: "1.5",
-		description: "Reorder crime roles by weight priority, show weight tooltips with CPR requirements, display overall success chance, show completion dates on completed crimes, filter completed crimes by date, restrict join buttons for specific factions, optionally highlight members below a role's minimum CPR, and reorder the Recruiting panel by pause priority (paused first, then soonest-to-pause).",
+		version: "2.0",
+		description: "Reorder crime roles by weight priority, show weight tooltips with CPR requirements, display overall success chance, show completion dates on completed crimes, filter completed crimes by date, restrict join buttons using your faction's own minimum CPR and blocked crimes, optionally highlight members below a role's minimum CPR, and reorder the Recruiting panel using your faction's priority rules. Only available to factions set up on the Family X OC service.",
 		pages: [
 			"/factions.php",
 			"/organizedcrimes.php",
 			"/city.php"
 		],
 		guide: guide_default$10,
+		gate: {
+			allowed: () => OcService.allowed(),
+			refresh: () => OcService.refresh()
+		},
 		init() {
 			const LOWCPR_KEY = "dss_oc_lowcpr_highlight";
 			const lowCprEnabled = GM_getValue(LOWCPR_KEY, "0") === "1";
@@ -9518,7 +10737,10 @@
 				});
 			}
 			if (!/\/(factions|organizedcrimes)\.php/.test(window.location.pathname)) {
-				setInterval(wireLowCprToggle, 1e3);
+				setInterval(() => {
+					wireLowCprToggle();
+					mountSettings();
+				}, 1e3);
 				return;
 			}
 			const DEBUG = false;
@@ -9552,193 +10774,21 @@
 			}
 			const API_WEIGHTS_URL = "https://tornprobability.com:3000/api/GetRoleWeights";
 			const API_BASE_URL = "https://tornprobability.com:3000";
-			const RESTRICTED_FACTION_IDS = [
-				"9528",
-				"29107",
-				"9357",
-				"18560"
-			];
-			const UNPAID_FACTION_ID = "9357";
 			function useBannerDate() {
 				return IS_PDA || window.innerWidth <= 768;
 			}
 			let weightData = {};
 			let scenarioData = {};
 			let weightDataLoaded = false;
-			let currentFactionId = null;
 			function log(...args) {
 				if (DEBUG) console.log("[DSS Crime Prioritiser]", ...args);
 			}
 			function logError(...args) {
 				console.error("[DSS Crime Prioritiser]", ...args);
 			}
-			const csvData = `crime_name,role_name,min_cpr
-                        First Aid and Abet,Decoy,68
-                        First Aid and Abet,Picklock,68
-                        First Aid and Abet,Pickpocket,68
-                        Mob Mentality,Looter #1,68
-                        Mob Mentality,Looter #2,68
-                        Mob Mentality,Looter #3,68
-                        Mob Mentality,Looter #4,68
-                        Pet Project,Kidnapper,68
-                        Pet Project,Muscle,68
-                        Pet Project,Picklock,68
-                        Best of the Lot,Car Thief,68
-                        Best of the Lot,Imitator,68
-                        Best of the Lot,Muscle,68
-                        Best of the Lot,Picklock,68
-                        Cash Me If You Can,Lookout,68
-                        Cash Me If You Can,Thief #1,68
-                        Cash Me If You Can,Thief #2,68
-                        Thou Shalt Not Steal,Picklock,68
-                        Thou Shalt Not Steal,Pickpocket,68
-                        Thou Shalt Not Steal,Thief,68
-                        Gaslight The Way,Imitator #1,68
-                        Gaslight The Way,Imitator #2,68
-                        Gaslight The Way,Imitator #3,68
-                        Gaslight The Way,Looter #1,68
-                        Gaslight The Way,Looter #2,68
-                        Gaslight The Way,Looter #3,68
-                        Market Forces,Arsonist,68
-                        Market Forces,Enforcer,68
-                        Market Forces,Lookout,68
-                        Market Forces,Muscle,68
-                        Market Forces,Negotiator,68
-                        Smoke And Wing Mirrors,Car Thief,68
-                        Smoke And Wing Mirrors,Hustler #1,68
-                        Smoke And Wing Mirrors,Hustler #2,68
-                        Smoke And Wing Mirrors,Imitator,68
-                        Plucking the Lotus Petal,Hustler,68
-                        Plucking the Lotus Petal,Muscle,68
-                        Plucking the Lotus Petal,Robber #1,68
-                        Plucking the Lotus Petal,Robber #2,68
-                        Snow Blind,Hustler,68
-                        Snow Blind,Imitator,68
-                        Snow Blind,Muscle #1,68
-                        Snow Blind,Muscle #2,68
-                        Stage Fright,Enforcer,70
-                        Stage Fright,Lookout,67
-                        Stage Fright,Muscle #1,70
-                        Stage Fright,Muscle #2,60
-                        Stage Fright,Muscle #3,67
-                        Stage Fright,Sniper,70
-                        Counter Offer,Engineer,70
-                        Counter Offer,Hacker,70
-                        Counter Offer,Looter,70
-                        Counter Offer,Picklock,70
-                        Counter Offer,Robber,70
-                        Guardian Ángels,Enforcer,70
-                        Guardian Ángels,Engineer,70
-                        Guardian Ángels,Hustler,70
-                        Honey Trap,Enforcer,60
-                        Honey Trap,Muscle #1,70
-                        Honey Trap,Muscle #2,70
-                        No Reserve,Car Thief,68
-                        No Reserve,Engineer,68
-                        No Reserve,Techie,68
-                        Bidding War,Bomber #1,60
-                        Bidding War,Bomber #2,65
-                        Bidding War,Driver,65
-                        Bidding War,Robber #1,60
-                        Bidding War,Robber #2,65
-                        Bidding War,Robber #3,70
-                        Dish It Out,Assassin,70
-                        Dish It Out,Engineer,67
-                        Dish It Out,Muscle,70
-                        Dish It Out,Saboteur #1,67
-                        Dish It Out,Saboteur #2,67
-                        Leave No Trace,Imitator,70
-                        Leave No Trace,Negotiator,67
-                        Leave No Trace,Techie,67
-                        Sneaky Git Grab,Hacker,68
-                        Sneaky Git Grab,Imitator,68
-                        Sneaky Git Grab,Pickpocket,72
-                        Sneaky Git Grab,Techie,68
-                        Cleared for Takeoff,Interrogator,70
-                        Cleared for Takeoff,Imitator,70
-                        Cleared for Takeoff,Assassin,66
-                        Cleared for Takeoff,Pickpocket,66
-                        Cleared for Takeoff,Techie,66
-                        Cleared for Takeoff,Lookout,66
-                        Blast From The Past,Bomber,70
-                        Blast From The Past,Engineer,70
-                        Blast From The Past,Hacker,66
-                        Blast From The Past,Muscle,73
-                        Blast From The Past,Picklock #1,66
-                        Blast From The Past,Picklock #2,UNPAID
-                        Window of Opportunity,Engineer,65
-                        Window of Opportunity,Looter #1,65
-                        Window of Opportunity,Looter #2,77
-                        Window of Opportunity,Muscle #1,77
-                        Window of Opportunity,Muscle #2,65
-                        Break The Bank,Muscle #1,64
-                        Break The Bank,Muscle #2,63
-                        Break The Bank,Muscle #3,68
-                        Break The Bank,Robber,64
-                        Break The Bank,Thief #1,UNPAID
-                        Break The Bank,Thief #2,68
-                        Clinical Precision,Assassin,66
-                        Clinical Precision,Cat Burglar,68
-                        Clinical Precision,Cleaner,68
-                        Clinical Precision,Imitator,72
-                        Lock Stock,Smuggler,68
-                        Lock Stock,Assassin,72
-                        Lock Stock,Muscle #1,68
-                        Lock Stock,Muscle #2,68
-                        Lock Stock,Hacker,68
-                        Manifest Cruelty,Hacker,100
-                        Manifest Cruelty,Interrogator,100
-                        Manifest Cruelty,Reviver,100
-                        Manifest Cruelty,Cat Burglar,100
-                        Ship Happens,Spy,70
-                        Ship Happens,Engineer,65
-                        Ship Happens,Hustler,65
-                        Ship Happens,Assassin,65
-                        Ship Happens,Interrogator,70
-                        Stacking The Deck,Cat Burglar,68
-                        Stacking The Deck,Driver,UNPAID
-                        Stacking The Deck,Hacker,68
-                        Stacking The Deck,Imitator,70
-                        Ace In The Hole,Driver,61
-                        Ace In The Hole,Hacker,67
-                        Ace In The Hole,Imitator,69
-                        Ace In The Hole,Muscle #1,67
-                        Ace In The Hole,Muscle #2,67
-                        Hostile Takeover,Kidnapper,67
-                        Hostile Takeover,Engineer,67
-                        Hostile Takeover,Cat Burglar,67
-                        Hostile Takeover,Muscle,69
-                        Hostile Takeover,Hacker,67
-                        Hostile Takeover,Negotiator,69
-                        Gone Fission,Bomber,100
-                        Gone Fission,Engineer,100
-                        Gone Fission,Hijacker,100
-                        Gone Fission,Imitator,100
-                        Gone Fission,Pickpocket,100
-                        Crane Reaction,Bomber,100
-                        Crane Reaction,Engineer,100
-                        Crane Reaction,Lookout,100
-                        Crane Reaction,Muscle #1,100
-                        Crane Reaction,Muscle #2,100
-                        Crane Reaction,Sniper,100`;
-			const crimePriorities = {};
-			function parseCSV() {
-				const lines = csvData.trim().split("\n");
-				for (let i = 1; i < lines.length; i++) {
-					const parts = lines[i].split(",");
-					if (parts.length < 3) continue;
-					const crimeName = parts[0].trim();
-					const roleName = parts[1].trim();
-					const minCpr = parts[2].trim().toUpperCase();
-					if (!crimePriorities[crimeName]) {
-						crimePriorities[crimeName] = {};
-					}
-					const isUnpaid = minCpr === "UNPAID";
-					crimePriorities[crimeName][roleName] = {
-						minCpr: minCpr === "OPEN" || isUnpaid ? null : parseInt(minCpr),
-						unpaid: isUnpaid
-					};
-				}
+			let ocLookup = null;
+			function rebuildLookup() {
+				ocLookup = OcService.buildLookup();
 			}
 			function normalize(str) {
 				return (str || "").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -9750,27 +10800,28 @@
 				let normalized = roleName.replace(/\s*#(\d+)$/, (match, num) => num);
 				return normalize(normalized);
 			}
-			function getRolePriority(crimeName, roleName) {
-				if (crimePriorities[crimeName]) {
-					return findRoleInCrime(crimePriorities[crimeName], roleName);
-				}
-				const lowerCrimeName = crimeName.toLowerCase();
-				for (const crime in crimePriorities) {
-					if (crime.toLowerCase() === lowerCrimeName) {
-						return findRoleInCrime(crimePriorities[crime], roleName);
-					}
-				}
-				return null;
+			function crimeSetting(crimeName) {
+				return ocLookup ? ocLookup.crimes[nameKey(crimeName)] || null : null;
 			}
-			function findRoleInCrime(crimeData, roleName) {
-				if (crimeData[roleName]) return crimeData[roleName];
-				const normalizedRole = normalizeRoleName(roleName);
-				for (const role in crimeData) {
-					if (normalizeRoleName(role) === normalizedRole) {
-						return crimeData[role];
-					}
+			/**
+			* { minCpr, unpaid, blocked } for a slot, or null when the faction hasn't
+			* configured the crime (no restrictions). A blocked crime blocks every slot.
+			*/
+			function getRolePriority(crimeName, roleName) {
+				const crime = crimeSetting(crimeName);
+				if (!crime) return null;
+				let slot = crime.slots[nameKey(roleName)];
+				if (!slot) {
+					const base = nameKey(normalizeRoleName(roleName));
+					const hits = Object.keys(crime.slots).filter((k) => nameKey(normalizeRoleName(k)) === base);
+					if (hits.length === 1) slot = crime.slots[hits[0]];
 				}
-				return null;
+				if (!slot && !crime.blocked) return null;
+				return {
+					minCpr: slot ? slot.minCpr : null,
+					unpaid: slot ? slot.unpaid : false,
+					blocked: crime.blocked
+				};
 			}
 			function getPriorityColor(normalizedPriority) {
 				if (normalizedPriority <= .5) {
@@ -9787,80 +10838,11 @@
 					return `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`;
 				}
 			}
-			function detectFactionId() {
-				const hashMatch = window.location.hash.match(/factionID=(\d+)/i);
-				if (hashMatch) {
-					currentFactionId = hashMatch[1];
-					log("Faction ID from URL hash:", currentFactionId);
-					return;
-				}
-				try {
-					const factionEl = document.querySelector("[class*=\"faction-info\"], [class*=\"factionName\"]");
-					if (factionEl) {
-						const fiberKey = Object.keys(factionEl).find((k) => k.startsWith("__reactFiber$"));
-						if (fiberKey) {
-							const fiber = factionEl[fiberKey];
-							let node = fiber;
-							for (let i = 0; i < 20 && node; i++) {
-								if (node.memoizedProps?.factionId) {
-									currentFactionId = String(node.memoizedProps.factionId);
-									log("Faction ID from React fiber:", currentFactionId);
-									return;
-								}
-								node = node.return;
-							}
-						}
-					}
-				} catch (e) {}
-				const factionLink = document.querySelector("a[href*=\"factions.php?step=profile&ID=\"]");
-				if (factionLink) {
-					const linkMatch = factionLink.href.match(/ID=(\d+)/);
-					if (linkMatch) {
-						currentFactionId = linkMatch[1];
-						log("Faction ID from sidebar link:", currentFactionId);
-						return;
-					}
-				}
-				const scripts = document.querySelectorAll("script:not([src])");
-				for (const script of scripts) {
-					const match = script.textContent.match(/factionID["\s:=]+(\d+)/);
-					if (match) {
-						currentFactionId = match[1];
-						log("Faction ID from inline script:", currentFactionId);
-						return;
-					}
-				}
-				log("Could not detect faction ID from DOM");
-			}
 			function isRestrictedFaction() {
-				return currentFactionId && RESTRICTED_FACTION_IDS.includes(currentFactionId);
+				return OcService.allowed() && !!ocLookup;
 			}
 			function showUnpaidMarkers() {
-				return currentFactionId === UNPAID_FACTION_ID;
-			}
-			async function detectFactionIdFromAPI() {
-				if (currentFactionId) return;
-				const apiKey = Storage.getSettings().apiKey;
-				if (!apiKey) {
-					log("No API key available for faction ID lookup");
-					return;
-				}
-				try {
-					const response = await fetch(`${API_BASE}/user/faction`, { headers: tornAuth(apiKey) });
-					const data = await response.json();
-					if (data?.error) {
-						logError("Faction ID API error:", data.error);
-						return;
-					}
-					if (data?.faction?.id != null) {
-						currentFactionId = String(data.faction.id);
-						log("Faction ID from API:", currentFactionId);
-					} else {
-						log("No faction.id in API response", data);
-					}
-				} catch (e) {
-					logError("Failed to fetch faction ID from API:", e);
-				}
+				return isRestrictedFaction();
 			}
 			function addTooltipStyles() {
 				const style = document.createElement("style");
@@ -10171,6 +11153,10 @@
 				return cprElement ? parseInt(cprElement.textContent.trim()) : null;
 			}
 			function checkRequirements(priorityInfo, userCpr) {
+				if (priorityInfo.blocked) return {
+					allowed: false,
+					reason: "Blocked by faction"
+				};
 				if (priorityInfo.minCpr !== null) {
 					if (userCpr === null) return {
 						allowed: true,
@@ -10388,7 +11374,6 @@
 			}
 			const HOUR = 3600;
 			const SLOT_HOURS = 24;
-			const RECRUITING_PRIORITY_PAUSE_WINDOW_HOURS = 24;
 			function isOnRecruitingTab() {
 				if (!window.location.hash.includes("tab=crimes") && !window.location.pathname.includes("organizedcrimes")) return false;
 				let recruitingActive = false, anyActive = false;
@@ -10483,6 +11468,17 @@
 				const paused = isCrimePaused(scenario);
 				const remaining = getRemainingSeconds(scenario);
 				const timeToPause = remaining == null ? null : remaining - empty * SLOT_HOURS * HOUR;
+				const name = (scenario.querySelector(S.panelTitle)?.textContent || "").trim();
+				const setting = crimeSetting(name);
+				const difficulty = ocLookup ? ocLookup.difficulty[nameKey(name)] ?? null : null;
+				let meetsMin = false;
+				slots.forEach((sl) => {
+					if (meetsMin || !isEmptySlot(sl)) return;
+					const role = sl.querySelector(S.title)?.textContent.trim();
+					const info = role ? getRolePriority(name, role) : null;
+					const cpr = getRoleCPR(sl);
+					if (info && !info.blocked && info.minCpr != null && cpr != null && cpr >= info.minCpr) meetsMin = true;
+				});
 				return {
 					scenario,
 					roles,
@@ -10491,30 +11487,12 @@
 					filled: total - empty,
 					paused,
 					remaining,
-					timeToPause
+					timeToPause,
+					name,
+					blocked: !!(setting && setting.blocked),
+					difficulty,
+					meetsMin
 				};
-			}
-			function recruitingTier(item) {
-				const t = item.timeToPause;
-				if (t == null || !isFinite(t)) return 1;
-				if (t < RECRUITING_PRIORITY_PAUSE_WINDOW_HOURS * HOUR) return 0;
-				return 2;
-			}
-			function crimeSortCmp(a, b) {
-				if (a.paused !== b.paused) return a.paused ? -1 : 1;
-				if (a.paused && b.paused) {
-					if (a.empty !== b.empty) return a.empty - b.empty;
-					return (a.remaining ?? Infinity) - (b.remaining ?? Infinity);
-				}
-				const ta = recruitingTier(a), tb = recruitingTier(b);
-				if (ta !== tb) return ta - tb;
-				if (ta === 1) {
-					if (a.empty !== b.empty) return a.empty - b.empty;
-					return (a.remaining ?? Infinity) - (b.remaining ?? Infinity);
-				}
-				if (a.timeToPause !== b.timeToPause) return a.timeToPause - b.timeToPause;
-				if (a.empty !== b.empty) return a.empty - b.empty;
-				return (a.remaining ?? Infinity) - (b.remaining ?? Infinity);
 			}
 			function injectPriorityLabel(item, rank) {
 				const container = item.scenario;
@@ -10524,7 +11502,12 @@
 					badge.className = "oc-priority-display";
 				}
 				let text, bg, border, color;
-				if (item.paused) {
+				if (item.blocked) {
+					text = "Blocked by faction";
+					bg = "rgba(158,158,158,0.12)";
+					border = "#9e9e9e";
+					color = "#bdbdbd";
+				} else if (item.paused) {
 					text = `Priority #${rank} - Paused`;
 					bg = "rgba(244,67,54,0.15)";
 					border = "#f44336";
@@ -10618,8 +11601,15 @@
 					if (it.roles) it.roles.classList.remove("oc-paused-block");
 				});
 				if (!items.length) return;
-				items.sort(crimeSortCmp);
-				items.forEach((it, i) => injectPriorityLabel(it, i + 1));
+				const { ordered, ranked } = sortByRules(items, ocLookup ? ocLookup.rules : []);
+				items.length = 0;
+				items.push(...ordered);
+				let rank = 0;
+				items.forEach((it) => {
+					if (!it.blocked) rank++;
+					if (it.blocked || ranked) injectPriorityLabel(it, rank);
+					else it.scenario.querySelector(".oc-priority-display")?.remove();
+				});
 				const container = findListContainer(scenarios);
 				const desired = [];
 				const seen = new Set();
@@ -11044,13 +12034,25 @@
 				});
 			}
 			async function start() {
-				parseCSV();
 				addTooltipStyles();
-				detectFactionId();
+				await OcService.refresh();
+				if (!OcService.allowed()) {
+					log("Faction is not set up on the OC service; module stays off");
+					return;
+				}
+				rebuildLookup();
 				await fetchScenarioData();
 				await fetchWeightData();
-				await detectFactionIdFromAPI();
-				log(`Faction ID: ${currentFactionId}, Restricted: ${isRestrictedFaction()}, Unpaid markers: ${showUnpaidMarkers()}`);
+				log(`OC service settings loaded: ${Object.keys(ocLookup.crimes).length} crimes, ${ocLookup.rules.length} rules`);
+				setInterval(() => {
+					const before = OcService.cache().configEtag;
+					OcService.refresh().then(() => {
+						if (!OcService.allowed()) return;
+						if (OcService.cache().configEtag === before) return;
+						rebuildLookup();
+						processCrimes();
+					});
+				}, 10 * 60 * 1e3 + 5e3);
 				if (document.readyState === "loading") {
 					document.addEventListener("DOMContentLoaded", processCrimes);
 				} else {

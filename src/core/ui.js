@@ -199,14 +199,14 @@ const UI = {
                             <div class="dss-pcard-h">Data Storage</div>
                             <div class="dss-pcard-b">
                                 <p class="dss-pq">Will the data be stored for any purpose?</p>
-                                <div class="dss-pa">All modules store data locally, except Armoury Notes (notes are stored on the DSS notes server — see module guide)</div>
+                                <div class="dss-pa">All modules store data locally, except Armoury Notes (notes are stored on the DSS notes server) and the OC Prioritiser (faction OC settings are stored on the Family X OC service) — see each module guide</div>
                             </div>
                         </div>
                         <div class="dss-pcard">
                         <div class="dss-pcard-h">Data Sharing</div>
                         <div class="dss-pcard-b">
                            <p class="dss-pq">Who can access the data besides the end user?</p>
-                           <div class="dss-pa">Nobody for most modules. OC Prioritiser (tornprobability.com), Armoury Notes (DSS notes server), Midnight X Revive and Med X Revive (revive services) share limited data — see each module guide.</div>
+                           <div class="dss-pa">Nobody for most modules. OC Prioritiser (tornprobability.com and the Family X OC service), Armoury Notes (DSS notes server), Midnight X Revive and Med X Revive (revive services) share limited data — see each module guide.</div>
                            </div>
                        </div>
                     <div class="dss-pcard">

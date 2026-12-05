@@ -1,3 +1,11 @@
+        <details class="dss-guide-card" id="dss-ocp-card" open>
+            <summary class="dss-guide-card-header" style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;">
+                <span>Your Faction's OC Settings</span><span class="dss-ocp-arrow" aria-hidden="true">&#9662;</span>
+            </summary>
+            <div class="dss-guide-card-body">
+                <div id="dss-ocp-admin"><p>Loading…</p></div>
+            </div>
+        </details>
 
         <div class="dss-guide-card">
             <div class="dss-guide-card-header">What It Does</div>
@@ -12,12 +20,12 @@
         <div class="dss-guide-card">
             <div class="dss-guide-card-header">Recruiting Panel Ordering</div>
             <div class="dss-guide-card-body">
-                <p>On the <strong>Recruiting</strong> panel, crimes are reordered by <strong>pause priority</strong>:</p>
-                <p>• <strong>Paused</strong> crimes go to the top (fewest empty slots first) with a red outline.</p>
-                <p>• Crimes that will <strong>pause within 24h</strong> come next, soonest first.</p>
-                <p>• Crimes still <strong>recruiting</strong> (no countdown yet) follow, fewest empty slots first.</p>
-                <p>• Crimes that pause <strong>more than 24h</strong> out go last, soonest first.</p>
-                <p>Each crime gets a label such as <em>Priority #1 - Paused</em>, <em>Priority #2 - 5h 12m</em> or <em>Priority #3 - Recruiting</em>. Pause time is the execution countdown minus 24h for each empty slot.</p>
+                <p>On the <strong>Recruiting</strong> panel, crimes are reordered using your faction's <strong>priority rules</strong>, set by your OC editors above. A crime goes into the group of the first rule it matches, for example:</p>
+                <p>• <strong>Paused</strong> crimes first (fewest empty slots first), shown with a red outline.</p>
+                <p>• Crimes that will <strong>pause within 24h</strong>, soonest first.</p>
+                <p>• Crimes still <strong>recruiting</strong> (no countdown yet), most empty slots first.</p>
+                <p>• <strong>Everything else</strong>, soonest pause first.</p>
+                <p>Crimes your faction has <strong>blocked</strong> always go to the bottom. Each crime gets a label such as <em>Priority #1 - Paused</em>, <em>Priority #2 - 5h 12m</em> or <em>Blocked by faction</em>. Pause time is the execution countdown minus 24h for each empty slot. If your faction has no rules saved, crimes stay in Torn's order.</p>
             </div>
         </div>
         <div class="dss-guide-card">
@@ -37,16 +45,16 @@
         <div class="dss-guide-card">
             <div class="dss-guide-card-header">Join Button Restrictions</div>
             <div class="dss-guide-card-body">
-                <p>For <strong>Family X</strong> members, join buttons are <strong>disabled</strong> when your CPR is below the minimum required for that role.</p>
-                <p>Hover (or tap on mobile) a disabled button to see the required CPR. This prevents members from joining roles they aren't ready for.</p>
-                <p>For all other factions, role sorting and weight labels still work but join buttons are never restricted.</p>
+                <p>Join buttons are <strong>disabled</strong> when your CPR is below the minimum your faction set for that role, or when your faction has <strong>blocked</strong> the whole crime.</p>
+                <p>Hover (or tap on mobile) a disabled button to see why. Roles marked <strong>UNPAID</strong> by your faction show a tag and have no CPR requirement.</p>
+                <p>Crimes your faction hasn't set up yet have no restrictions.</p>
             </div>
         </div>
         <div class="dss-guide-card">
             <div class="dss-guide-card-header">Low CPR Highlighting</div>
             <div class="dss-guide-card-body">
                 <p>When enabled, members on the <strong>Recruiting</strong> and <strong>Planning</strong> tabs whose CPR is below the minimum set for their role get a <strong>red outline</strong> and a <em>CPR x / min y</em> strip at the bottom of their slot.</p>
-                <p>Open slots, unpaid roles and the Completed tab are ignored. Applies to the same factions as the join button restrictions.</p>
+                <p>Open slots, unpaid roles and the Completed tab are ignored. Uses your faction's minimum CPR settings.</p>
                 <label style="display:flex;align-items:center;gap:8px;margin-top:10px;cursor:pointer;">
                     <input type="checkbox" id="dss-oc-lowcpr-toggle" style="cursor:pointer;" />
                     <span>Highlight members below minimum CPR</span>
@@ -66,6 +74,7 @@
         <div class="dss-guide-card-body">
             <p>To calculate success chances, this module sends crime <strong>role names</strong> and <strong>CPR success-chance values</strong> (read from the page) to <a href="https://tornprobability.com" target="_blank" style="color:var(--link-color,#60a5fa);">tornprobability.com</a>. Your <strong>API key is never sent</strong> to this service — only the numeric values needed for the calculation.</p>
             <p>This data is shared with the tornprobability service owners under <a href="https://www.torn.com/forums.php#/p=threads&f=67&t=16449041&b=0&a=0" target="_blank" style="color:var(--link-color,#60a5fa);">their terms of service</a>. If you disable this module, no data is sent.</p>
+            <p>Your faction's settings come from the <strong>Family X OC service</strong>. To sign in, your API key is sent to it once and checked with Torn; the service <strong>never stores your key</strong>, only your player ID, name and faction ID for the session.</p>
         </div>
         </div>
         <div class="dss-guide-card">

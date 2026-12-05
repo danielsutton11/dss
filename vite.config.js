@@ -55,6 +55,7 @@ export default defineConfig({
                 'api.no1irishstig.co.uk',
                 'tornarmourynotesmanager-production.up.railway.app',
                 'medx.fun',
+                'familyxocmanagers-production.up.railway.app',
             ],
             'run-at': 'document-start',
             downloadURL: 'https://update.greasyfork.org/scripts/578862/DSS%3A%20Unified%20Script%20Manager.user.js',

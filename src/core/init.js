@@ -1,5 +1,6 @@
 import { validateApiKey } from './api.js';
 import { Loader } from './loader.js';
+import { MODULES } from './registry.js';
 import { addSidebarButton, setActiveNav } from './sidebar.js';
 import { Storage } from './storage.js';
 import { UI } from './ui.js';
@@ -48,5 +49,16 @@ function init() {
 
     // Boot enabled modules
     Loader.runAll();
+
+    // Server-gated modules: refresh their cached answer in the background. If it
+    // changes (e.g. faction newly set up), boot them now and redraw the DSS page.
+    for (const mod of Object.values(MODULES)) {
+        if (!mod.gate || typeof mod.gate.refresh !== 'function') continue;
+        mod.gate.refresh().then((changed) => {
+            if (!changed) return;
+            Loader.runAll();
+            if (window.location.hash.startsWith('#/dss/')) { UI.render(); setActiveNav(); }
+        }).catch(() => { /* gate keeps its cached answer */ });
+    }
 }
 export { init };
