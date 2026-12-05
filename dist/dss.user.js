@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DSS: Unified Script Manager
 // @namespace    http://tampermonkey.net/
-// @version      0.8.1
+// @version      0.8.2
 // @description  Unified manager for DSS (Dsuttz Scripts) modules
 // @author       Dsuttz [1561637]
 // @match        https://www.torn.com/*
@@ -29,7 +29,7 @@
 
 'use strict';
 // src/core/constants.js
-	var DSS_VERSION = "0.8.1";
+	var DSS_VERSION = "0.8.2";
 	var SETTINGS_KEY = "dss_settings";
 	var MODULES_KEY = "dss_modules";
 	var API_BASE = "https://api.torn.com/v2";
@@ -9509,7 +9509,7 @@
 
 // src/modules/crime-prioritiser/service.js
 	var BASE = "https://familyxocmanagers-production.up.railway.app/api";
-	var CACHE_KEY = "dss_ocp_service";
+	var CACHE_KEY$1 = "dss_ocp_service";
 	var NOT_ENABLED_TTL = 24 * 3600 * 1e3;
 	var CONFIG_TTL = 10 * 60 * 1e3;
 	var TOKEN_MARGIN = 10 * 60 * 1e3;
@@ -9524,10 +9524,10 @@
 		return h.toString(36);
 	}
 	function load() {
-		return Storage._get(CACHE_KEY, {});
+		return Storage._get(CACHE_KEY$1, {});
 	}
 	function save(c) {
-		Storage._set(CACHE_KEY, c);
+		Storage._set(CACHE_KEY$1, c);
 	}
 	function header(headers, name) {
 		const m = String(headers || "").match(new RegExp("^" + name + ":\\s*(.+)$", "im"));
@@ -9826,6 +9826,97 @@
 		}
 	};
 
+// src/modules/crime-prioritiser/weights.js
+	var URL$1 = "https://tornprobability.com:3000/api/GetRoleWeights";
+	var CACHE_KEY = "dss_ocp_weights";
+	var TTL = 12 * 3600 * 1e3;
+	var norm = (s) => String(s || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+	/** "Looter #2" → "looter2", the way tornprobability names roles. */
+	var roleKey = (label) => norm(String(label || "").replace(/\s*#(\d+)$/, (m, n) => n));
+	var loading = null;
+	function fetchWeights() {
+		return new Promise((resolve, reject) => {
+			let done = false;
+			const timer = setTimeout(() => {
+				if (!done) {
+					done = true;
+					reject(new Error("timeout"));
+				}
+			}, 15e3);
+			gmRequest({
+				method: "GET",
+				url: URL$1,
+				timeout: 12e3,
+				onload: (res) => {
+					if (done) return;
+					done = true;
+					clearTimeout(timer);
+					try {
+						const raw = JSON.parse(res.responseText || "{}");
+						const out = {};
+						for (const [crime, roles] of Object.entries(raw)) {
+							out[norm(crime)] = {};
+							for (const [role, w] of Object.entries(roles || {})) out[norm(crime)][norm(role)] = w;
+						}
+						resolve(out);
+					} catch (err) {
+						reject(err);
+					}
+				},
+				onerror: () => {
+					if (!done) {
+						done = true;
+						clearTimeout(timer);
+						reject(new Error("network"));
+					}
+				},
+				ontimeout: () => {
+					if (!done) {
+						done = true;
+						clearTimeout(timer);
+						reject(new Error("timeout"));
+					}
+				}
+			});
+		});
+	}
+	var Weights = {
+		/** Cached weights (may be stale or empty); never waits. */
+		cached() {
+			return (Storage._get(CACHE_KEY, {}) || {}).data || null;
+		},
+		/** Loads fresh weights if the cache is older than 12h. Resolves to the weights or null. */
+		load() {
+			const c = Storage._get(CACHE_KEY, {}) || {};
+			if (c.data && Date.now() - (c.at || 0) < TTL) return Promise.resolve(c.data);
+			if (!loading) {
+				loading = fetchWeights().then((data) => {
+					Storage._set(CACHE_KEY, {
+						at: Date.now(),
+						data
+					});
+					return data;
+				}).catch(() => c.data || null).finally(() => {
+					loading = null;
+				});
+			}
+			return loading;
+		},
+		/** Weight (percent) for a crime's role, or null if tornprobability doesn't list it. */
+		get(weights, crimeName, roleLabel) {
+			if (!weights) return null;
+			const crime = norm(crimeName);
+			let roles = weights[crime];
+			if (!roles) {
+				const k = Object.keys(weights).find((key) => key.includes(crime) || crime.includes(key));
+				roles = k ? weights[k] : null;
+			}
+			if (!roles) return null;
+			const w = roles[roleKey(roleLabel)];
+			return typeof w === "number" ? w : null;
+		}
+	};
+
 // src/modules/crime-prioritiser/settings.js
 	var RULE_INFO = {
 		PAUSED_FIRST: {
@@ -9924,7 +10015,8 @@
 .ocp input[type=checkbox] { width:16px; height:16px; accent-color:var(--accent); margin:0; cursor:pointer; }
 .ocp.pda input[type=checkbox] { width:18px; height:18px; }
 .ocp.pda .ocp-in { font-size:12px; padding:0 6px; }
-.ocp.pda .ocp-grid { grid-template-columns:30px minmax(0,1fr) 52px 48px; column-gap:6px; }
+.ocp.pda .ocp-grid { grid-template-columns:minmax(0,1fr) 76px 50px 30px; column-gap:8px; }
+.ocp.pda .ocp-wbar { width:30px; }
 .ocp.pda .ocp-upd { display:none; }
 .ocp.pda .ocp-rule { gap:6px; padding:5px 6px; }
 .ocp.pda .ocp-ico { width:28px; height:28px; }
@@ -9948,13 +10040,20 @@
 .ocp-edit { background:#0d1a26; border-top:1px solid var(--line); padding:8px 10px 10px 28px; display:flex; flex-direction:column; gap:6px; }
 .ocp.pda .ocp-edit { padding-left:10px; }
 .ocp-check { display:flex; align-items:center; gap:7px; cursor:pointer; min-height:var(--h); }
-.ocp-grid { display:grid; grid-template-columns:28px minmax(0,1fr) 64px 52px; column-gap:8px; align-items:center; }
+.ocp-grid { display:grid; grid-template-columns:minmax(0,1fr) 110px 60px 36px; column-gap:12px; align-items:center; }
 .ocp-grid > div { display:contents; }
 .ocp-grid-hd span { font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:.8px; padding-bottom:2px; }
 .ocp-grid .ocp-in { width:100%; text-align:center; }
 .ocp-grid .ocp-r { min-height:calc(var(--h) + 2px); display:flex; align-items:center; }
 .ocp-slot { color:var(--muted); font-size:11px; }
 .ocp-role-name { gap:4px 6px; flex-wrap:wrap; }
+.ocp-wcell { gap:7px; }
+.ocp-wbar { flex:1; height:6px; border-radius:3px; background:#16293a; overflow:hidden; }
+.ocp-wbar i { display:block; height:100%; border-radius:3px; background:linear-gradient(90deg,#0a8fc0,#00bfff); }
+.ocp-wpct { width:38px; text-align:right; font-size:11px; color:#cfe6f5; font-variant-numeric:tabular-nums; }
+.ocp-wnone { color:var(--muted); }
+.ocp-paidcell { justify-content:center; }
+.ocp-grid > div:not(.ocp-grid-hd) > .ocp-r { border-top:1px solid rgba(31,58,82,.55); }
 .ocp-tag { font-size:9px; font-weight:700; letter-spacing:.6px; color:#1a1205; background:#f0a040; border-radius:3px; padding:0 4px; }
 .ocp-bar { display:flex; align-items:center; gap:6px; justify-content:flex-end; margin-top:2px; }
 .ocp-bar-note { flex:1; color:var(--muted); font-size:11px; }
@@ -10053,6 +10152,13 @@
 			this.root.addEventListener("click", (ev) => this.onClick(ev));
 			this.root.addEventListener("input", (ev) => this.onInput(ev));
 			this.root.addEventListener("change", (ev) => this.onChange(ev));
+			this.weights = Weights.cached();
+			Weights.load().then((w) => {
+				if (!w || w === this.weights) return;
+				this.weights = w;
+				const list = this.root.querySelector(".ocp-list");
+				if (list && this.open) list.innerHTML = this.renderCrimeList();
+			});
 			const cached = !!OcService.config() && OcService.catalogue().length > 0;
 			if (cached) this.render();
 			else this.root.innerHTML = "<p class=\"ocp-note\">Loading your faction's settings…</p>";
@@ -10238,13 +10344,22 @@
 		}
 		renderEditor(crime) {
 			const d = this.draft;
-			const roles = crime.slots.map((sl) => {
+			const rows = crime.slots.map((sl, i) => ({
+				sl,
+				i,
+				w: Weights.get(this.weights, crime.name, sl.label)
+			}));
+			rows.sort((a, b) => (a.w == null) - (b.w == null) || (b.w ?? 0) - (a.w ?? 0) || a.i - b.i);
+			const maxW = Math.max(0, ...rows.map((x) => x.w || 0));
+			const roles = rows.map(({ sl, w }) => {
 				const r = d.roles[sl.id];
+				const pct = w == null ? null : Math.max(0, w);
+				const bar = pct == null || !maxW ? 0 : Math.max(4, Math.round(pct / maxW * 100));
 				return `<div>
-                    <span class="ocp-r ocp-slot">${e(sl.id)}</span>
                     <span class="ocp-r ocp-role-name">${e(sl.label)}${r.paid ? "" : "<span class=\"ocp-tag\">UNPAID</span>"}</span>
+                    <span class="ocp-r ocp-wcell">${pct == null ? "<span class=\"ocp-wnone\">–</span>" : `<span class="ocp-wbar" aria-hidden="true"><i style="width:${bar}%"></i></span><span class="ocp-wpct">${e(pct.toFixed(1))}%</span>`}</span>
                     <span class="ocp-r"><input type="number" min="0" max="100" class="ocp-in" data-slot-cpr="${e(sl.id)}" value="${r.minCpr == null ? "" : r.minCpr}" placeholder="–" aria-label="Min CPR for ${e(sl.label)}"></span>
-                    <label class="ocp-r" style="gap:5px;cursor:pointer"><input type="checkbox" data-slot-paid="${e(sl.id)}"${r.paid ? " checked" : ""} aria-label="${e(sl.label)} is paid"><span class="ocp-slot">Paid</span></label>
+                    <span class="ocp-r ocp-paidcell"><input type="checkbox" data-slot-paid="${e(sl.id)}"${r.paid ? " checked" : ""} aria-label="${e(sl.label)} is paid"></span>
                 </div>`;
 			}).join("");
 			const dirty = this.dirtyCrime();
@@ -10253,7 +10368,7 @@
             <div class="ocp-edit">
                 <label class="ocp-check"><input type="checkbox" data-field="blocked"${d.blocked ? " checked" : ""}><span><strong>Block this crime</strong> <span class="ocp-note">— no role can be joined, sorted last</span></span></label>
                 <div class="ocp-grid">
-                    <div class="ocp-grid-hd"><span>Slot</span><span>Role</span><span style="text-align:center">Min CPR</span><span></span></div>
+                    <div class="ocp-grid-hd"><span>Role</span><span>Weight</span><span style="text-align:center">Min CPR</span><span style="text-align:center">Paid</span></div>
                     ${roles}
                 </div>
                 <div class="ocp-bar">
