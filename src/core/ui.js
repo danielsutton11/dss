@@ -1,3 +1,4 @@
+import { THEME_CSS } from './theme.js';
 import { validateApiKey } from './api.js';
 import { DSS_VERSION, IS_PDA, escHtml } from './constants.js';
 import { Loader } from './loader.js';
@@ -97,6 +98,47 @@ const UI = {
 
         this.injectStyles();
         this.attachListeners();
+        this.collapseInfoCards(host);
+    },
+
+    /**
+     * Module guide sections with no settings in them (no inputs, buttons or placeholders a module fills in)
+     * fold up behind their header, collapsed by default. A section the user opens stays open next time.
+     */
+    collapseInfoCards(root) {
+        const KEY = 'dss_guide_open';
+        const open = Storage._get(KEY, {}) || {};
+        root.querySelectorAll('.dss-panel[data-panel^="mod-"] .dss-guide > .dss-guide-card').forEach(card => {
+            if (card.tagName === 'DETAILS' || card.dataset.dssFold) return;
+            const header = Array.from(card.children).find(el => el.classList.contains('dss-guide-card-header'));
+            const body = Array.from(card.children).find(el => el.classList.contains('dss-guide-card-body'));
+            if (!header || !body) return;
+            if (body.querySelector('input, select, textarea, button, [id]')) return;   // has settings: leave it open
+            const panel = card.closest('.dss-panel').dataset.panel;
+            const id = panel + '|' + header.textContent.trim();
+            card.dataset.dssFold = '1';
+            header.classList.add('dss-fold-head');
+            header.setAttribute('role', 'button');
+            header.setAttribute('tabindex', '0');
+            const arrow = document.createElement('span');
+            arrow.className = 'dss-fold-arrow';
+            arrow.setAttribute('aria-hidden', 'true');
+            header.appendChild(arrow);
+            const apply = (isOpen) => {
+                card.classList.toggle('dss-folded', !isOpen);
+                header.setAttribute('aria-expanded', String(isOpen));
+                arrow.textContent = isOpen ? '\u25BE' : '\u25B8';
+            };
+            apply(!!open[id]);
+            const toggle = () => {
+                const isOpen = card.classList.contains('dss-folded');
+                apply(isOpen);
+                if (isOpen) open[id] = true; else delete open[id];
+                Storage._set(KEY, open);
+            };
+            header.addEventListener('click', toggle);
+            header.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+        });
     },
 
     clear() {
@@ -220,7 +262,7 @@ const UI = {
                             <div class="dss-pcard-h">Key Storage & Sharing</div>
                             <div class="dss-pcard-b">
                                 <p class="dss-pq">Will the API key be stored securely and who can access it?</p>
-                                <div class="dss-pa">Stored locally. If Armoury Notes is enabled, it is sent to the DSS notes server to verify your identity and faction. If Med X Revive is enabled, it is sent to medx.fun to verify your identity as the requestor with each revive request</div>
+                                <div class="dss-pa">Stored locally. If Armoury Notes is enabled, it is sent to the DSS notes server to verify your identity and faction. If Med X Revive is enabled, it is sent to medx.fun to verify your identity as the requestor with each revive request. If the OC Prioritiser is enabled, it is sent once to the Family X OC service to confirm your faction; the service doesn't store it</div>
                             </div>
                         </div>
                         <div class="dss-pcard">
@@ -238,7 +280,7 @@ const UI = {
                         </label>
                     </div>
                     <div class="dss-note">
-                        All data is stored locally in your browser using Tampermonkey's storage. Your API key never leaves your device except for direct calls to Torn's official API and, if Armoury Notes is enabled, to the DSS notes server for access checks, and if Med X Revive is enabled, to medx.fun when you request a revive..
+                        All data is stored locally in your browser using Tampermonkey's storage. Your API key never leaves your device except for direct calls to Torn's official API and, if Armoury Notes is enabled, to the DSS notes server for access checks, if Med X Revive is enabled, to medx.fun when you request a revive, and if the OC Prioritiser is enabled, to the Family X OC service once to confirm your faction (it isn't stored there).
                     </div>
                 </div>
             </div>`;
@@ -776,6 +818,11 @@ const UI = {
             .dss-guide-card-body strong { color:var(--default-color,#ccc); }
             .dss-guide-card-body p { margin:0 0 8px; }
             .dss-guide-card-body p:last-child { margin-bottom:0; }
+            .dss-fold-head { cursor:pointer; user-select:none; display:flex; justify-content:space-between; align-items:center; }
+            .dss-fold-head:hover { filter:brightness(1.15); }
+            .dss-guide-card.dss-folded > .dss-guide-card-body { display:none; }
+            .dss-guide-card.dss-folded > .dss-guide-card-header { border-bottom:0; }
+            .dss-fold-arrow { font-size:10px; margin-left:8px; }
 
             /* Toggle switch */
             .dss-switch { position:relative; display:inline-block; width:40px; height:22px; flex-shrink:0; }
@@ -825,6 +872,12 @@ const UI = {
 
             `;
         document.head.appendChild(s);
+        if (!document.getElementById('dss-theme')) {
+            const t = document.createElement('style');
+            t.id = 'dss-theme';
+            t.textContent = THEME_CSS;
+            document.head.appendChild(t);
+        }
     }
 };
 export { MODULE_ICONS, MODULE_CATEGORIES, MODGROUPS_KEY, moduleCategoryOf, UI };

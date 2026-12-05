@@ -1,4 +1,5 @@
 import { validateApiKey } from './api.js';
+import { MODULE_THEME_CSS } from './module-theme.js';
 import { Loader } from './loader.js';
 import { MODULES } from './registry.js';
 import { addSidebarButton, setActiveNav } from './sidebar.js';
@@ -10,6 +11,13 @@ import { UI } from './ui.js';
 // ════════════════════════════════════════════════════════════════════════
 
 function init() {
+    // Navy style for the agreed module panels and pop-ups (scoped to their own IDs/classes).
+    if (!document.getElementById('dss-module-theme')) {
+        const t = document.createElement('style');
+        t.id = 'dss-module-theme';
+        t.textContent = MODULE_THEME_CSS;
+        (document.head || document.documentElement).appendChild(t);
+    }
     // Sidebar button on every page
     addSidebarButton();
 

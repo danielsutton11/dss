@@ -41,6 +41,7 @@ init() {
     // ── Results Panel ────────────────────────────────────────────────
     function createResultsPanel() {
         resultsPanel = document.createElement('div');
+        resultsPanel.classList.add('fm-navy');
         resultsPanel.style.cssText = 'display:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:90%;max-width:800px;max-height:80vh;padding:15px;background-color:#1a1a1a;border-radius:8px;border:2px solid #333;box-shadow:0 4px 20px rgba(0,0,0,0.5);z-index:10000;box-sizing:border-box;overflow-y:auto;';
 
         const resultsHeader = document.createElement('div');
@@ -190,6 +191,7 @@ init() {
         if (errorMsg) {
             const errorRow = document.createElement('tr');
             errorRow.style.cssText = 'background-color:rgba(255,68,68,0.1);';
+            errorRow.classList.add('fm-err');
             const errorCell = document.createElement('td');
             errorCell.colSpan = 5;
             errorCell.style.cssText = 'padding:8px 10px;font-size:12px;color:#ff4444;border-bottom:1px solid #2a2a2a;';
@@ -432,9 +434,11 @@ init() {
     // ── Input Modal ──────────────────────────────────────────────────
     function showInputModal() {
         const inputModal = document.createElement('div');
+        inputModal.classList.add('fm-navy');
         inputModal.style.cssText = 'display:block;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:90%;max-width:600px;padding:0;background:#1a1a1a;border-radius:5px;border:1px solid #2a2a2a;box-shadow:0 10px 40px rgba(0,0,0,0.6);z-index:10000;';
 
         const inputHeader = document.createElement('div');
+        inputHeader.classList.add('fm-navy-head');
         inputHeader.style.cssText = 'display:flex;justify-content:space-between;align-items:center;padding:15px 20px;background:#222;border-bottom:1px solid #2a2a2a;border-radius:5px 5px 0 0;';
         const inputTitle = document.createElement('h3');
         inputTitle.textContent = 'Enter Payment Instructions';
@@ -444,14 +448,17 @@ init() {
 
         const tabContainer = document.createElement('div');
         tabContainer.style.cssText = 'display:flex;gap:0;border-bottom:1px solid #2a2a2a;background-color:#1a1a1a;';
+        tabContainer.classList.add('fm-tabs');
 
         const textTab = document.createElement('button');
         textTab.className = 'torn-btn';
+        textTab.classList.add('fm-tab', 'fm-tab-on');
         textTab.textContent = 'Manual Entry';
         textTab.style.cssText = 'padding:12px 20px;font-size:12px;flex:1;border-radius:0;border-bottom:2px solid transparent;background-color:transparent;display:flex;align-items:center;justify-content:center;text-transform:uppercase;font-weight:normal;letter-spacing:0.5px;color:#999;';
 
         const fileTab = document.createElement('button');
         fileTab.className = 'torn-btn';
+        fileTab.classList.add('fm-tab');
         fileTab.textContent = 'Upload File';
         fileTab.style.cssText = 'padding:12px 20px;font-size:12px;flex:1;border-radius:0;border-bottom:2px solid transparent;background-color:transparent;display:flex;align-items:center;justify-content:center;text-transform:uppercase;font-weight:normal;letter-spacing:0.5px;color:#999;';
 
@@ -549,6 +556,7 @@ init() {
             const fs = inputModal.querySelector('[data-section="file"]');
             if (fs) fs.style.display = 'none';
             textTab.style.borderBottom = '2px solid #7ac231'; textTab.style.backgroundColor = 'rgba(122,194,49,0.1)'; textTab.style.color = '#fff';
+            textTab.classList.add('fm-tab-on'); fileTab.classList.remove('fm-tab-on');
             fileTab.style.borderBottom = '2px solid transparent'; fileTab.style.backgroundColor = 'transparent'; fileTab.style.color = '#999';
         });
 
@@ -569,6 +577,7 @@ init() {
         fileInstructionText.innerHTML = 'Upload a .txt or .csv file with format:<br><br><strong>userID,amount</strong> (one per line)';
 
         const dropZone = document.createElement('div');
+        dropZone.classList.add('fm-drop');
         dropZone.style.cssText = 'width:100%;padding:40px;margin-bottom:15px;background-color:#0f0f0f;border:2px dashed #333;border-radius:3px;text-align:center;cursor:pointer;transition:all 0.3s ease;box-sizing:border-box;';
 
         const dropZoneText = document.createElement('div');
@@ -580,9 +589,9 @@ init() {
         fileInput.type = 'file'; fileInput.accept = '.txt,.csv'; fileInput.style.cssText = 'display:none;';
 
         dropZone.addEventListener('click', () => fileInput.click());
-        dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.style.borderColor = '#7ac231'; dropZone.style.backgroundColor = 'rgba(122,194,49,0.1)'; });
-        dropZone.addEventListener('dragleave', (e) => { e.preventDefault(); dropZone.style.borderColor = '#333'; dropZone.style.backgroundColor = '#0f0f0f'; });
-        dropZone.addEventListener('drop', (e) => { e.preventDefault(); dropZone.style.borderColor = '#333'; dropZone.style.backgroundColor = '#0f0f0f'; if (e.dataTransfer.files.length > 0) { fileInput.files = e.dataTransfer.files; fileInput.dispatchEvent(new Event('change', { bubbles: true })); } });
+        dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('fm-drag'); dropZone.style.borderColor = '#7ac231'; dropZone.style.backgroundColor = 'rgba(122,194,49,0.1)'; });
+        dropZone.addEventListener('dragleave', (e) => { e.preventDefault(); dropZone.classList.remove('fm-drag'); dropZone.style.borderColor = '#333'; dropZone.style.backgroundColor = '#0f0f0f'; });
+        dropZone.addEventListener('drop', (e) => { e.preventDefault(); dropZone.classList.remove('fm-drag'); dropZone.style.borderColor = '#333'; dropZone.style.backgroundColor = '#0f0f0f'; if (e.dataTransfer.files.length > 0) { fileInput.files = e.dataTransfer.files; fileInput.dispatchEvent(new Event('change', { bubbles: true })); } });
 
         const filePreview = document.createElement('div');
         filePreview.style.cssText = 'max-height:120px;overflow-y:auto;padding:10px;background-color:#0f0f0f;border:1px solid #2a2a2a;border-radius:3px;margin-bottom:15px;font-family:"Courier New",monospace;font-size:12px;color:#888;display:none;';
@@ -667,6 +676,7 @@ init() {
             if (ts) ts.style.display = 'none';
             fileSection.style.display = 'block';
             fileTab.style.borderBottom = '2px solid #7ac231'; fileTab.style.backgroundColor = 'rgba(122,194,49,0.1)'; fileTab.style.color = '#fff';
+            fileTab.classList.add('fm-tab-on'); textTab.classList.remove('fm-tab-on');
             textTab.style.borderBottom = '2px solid transparent'; textTab.style.backgroundColor = 'transparent'; textTab.style.color = '#999';
         });
 
@@ -687,7 +697,7 @@ init() {
 
         paymentButton = document.createElement('button');
         paymentButton.type = 'button';
-        paymentButton.className = "torn-btn ctaButton___waMIZ silver";
+        paymentButton.className = "torn-btn ctaButton___waMIZ silver fm-pay-btn";
         paymentButton.textContent = paymentMessage;
         paymentButton.style.cssText = 'margin-top:10px;width:100%;';
         paymentButton.addEventListener('click', async () => { await processPaymentClick(); });

@@ -116,7 +116,6 @@ cfg.hidden = !open;
 box.querySelector('[data-a=key]').classList.toggle('on', open);
 if (open) {
   cfg.querySelector('#dss-poll').value = pollMs() / 1000;
-  cfg.querySelector('#dss-rev').value = revPerMin();
   cfg.querySelector('#dss-revevery').value = revEvery();
   cfg.querySelector('#dss-dibwarn').value = dibWarnSec();
   cfg.querySelectorAll('.seg[data-g=pres] button').forEach(b => b.classList.toggle('on', b.dataset.v === presMode()));
@@ -912,52 +911,44 @@ try {
 } finally { go.disabled = false; }
   }
 
-  // ================= revivable (Torn API v2 user profile, rate-limited) =================
-  // One /user/{id}/profile call per player. Torn allows 100 calls/min per player across ALL their keys (and
-  // Tyronic + other scripts share that budget), so calls are trickled out under a configurable per-minute cap,
-  // cached for revTtl() (persisted across reloads) and fetched in the order the user is most likely to care about:
-  // rows currently on screen (hospitalised first), then the rest of that faction, then the other tab.
-  // How often each player is re-checked. 5 min floor: ~200 players / 5 min is already ~40 calls/min, so going
-  // lower would just keep the queue pinned at the per-minute cap for no real gain (and starve the other tab).
-  const REV_EVERY_MIN = 5, REV_EVERY_MAX = 60, REV_EVERY_DEFAULT = 10;
+  // ================= revivable (Torn API v2 faction members: one call per faction) =================
+  // Like the Merc Bot: /v2/faction/{id}/members returns is_revivable for every member in a single call, so a whole
+  // faction is re-checked with one request instead of one /user/{id}/profile call per player. Each faction (enemy
+  // first, then ours) is refreshed every revEvery() minutes. Any other faction members read (the live status
+  // fallback, plane tickets) also refreshes revivable for free, because liveFetch() records it too.
+  const REV_EVERY_MIN = 1, REV_EVERY_MAX = 60, REV_EVERY_DEFAULT = 2;
   const revEvery = () => Math.min(REV_EVERY_MAX, Math.max(REV_EVERY_MIN, Math.round(Number(GM_getValue('revEveryMin', REV_EVERY_DEFAULT)) || REV_EVERY_DEFAULT)));
   const revTtl = () => revEvery() * 60 * 1000;
   const WARN_MAX = 300, WARN_DEFAULT = 30;
   const dibWarnSec = () => { const v = Number(GM_getValue('dibWarnSec', WARN_DEFAULT)); return isFinite(v) ? Math.min(WARN_MAX, Math.max(0, Math.round(v))) : WARN_DEFAULT; };
   const dibWarnMs = () => dibWarnSec() * 1000;
   const REV_KEEP = 7 * 24 * 3600 * 1000;       // forget cached players after a week
-  const REV_DEFAULT = 30, REV_MAX = 90;
-  const revPerMin = () => Math.min(REV_MAX, Math.max(5, Math.round(Number(GM_getValue('revPerMin', REV_DEFAULT)) || REV_DEFAULT)));
   let revCache = (() => {
 const c = GM_getValue('revCache', null), out = {}, now = Date.now();
 if (c && typeof c === 'object') for (const id in c) if (c[id] && now - c[id].t < REV_KEEP) out[id] = c[id];
 return out;
   })();
-  let revWanted = [];                          // priority-ordered player ids, rebuilt on every render
-  let revStamps = [];                          // send times inside the last minute (sliding window)
-  let revInFlight = null;                      // player id whose profile is being fetched right now
+  const revFactionAt = {};                     // factionId -> when we last read its members' revivable flags
+  let revStamps = [];                          // send times inside the last minute (shared with liveFetch)
+  let revInFlight = null;                      // faction id being read right now
   let revTimer = null, revRunning = false, revPauseUntil = 0, revStop = null, revSaveTimer = null;
 
   function revSave() {
 if (!revSaveTimer) revSaveTimer = setTimeout(() => { revSaveTimer = null; GM_setValue('revCache', revCache); }, 3000);
   }
 
-  // called from render(): shown = rows in display order, cur/other = full member lists of both tabs
-  function revPlan(shown, cur, other) {
-const ids = [], seen = new Set();
-const add = id => { if (id != null && !seen.has(id)) { seen.add(id); ids.push(id); } };
-shown.filter(m => m.status_state === 'Hospital').forEach(m => add(m.player_id));
-shown.forEach(m => add(m.player_id));
-(cur || []).forEach(m => add(m.player_id));
-(other || []).forEach(m => add(m.player_id));
-revWanted = ids;
-revKick();
-  }
+  // called from render() with the rows on screen and both member lists (kept for the call site; one read covers all)
+  function revPlan() { revKick(); }
 
-  function revNextId(now) {
-const ttl = revTtl();
-for (const id of revWanted) { const e = revCache[id]; if (!e || now - e.t > ttl) return id; }
-return null;
+  // record is_revivable from any faction members response
+  function revNoteMembers(fid, members, t) {
+let changed = false;
+for (const r of members || []) {
+  if (r && typeof r.is_revivable === 'boolean') { revCache[r.id] = { v: r.is_revivable, t }; changed = true; }
+}
+if (fid) revFactionAt[fid] = t;
+if (changed) revSave();
+return changed;
   }
 
   function revLater(ms) { clearTimeout(revTimer); revTimer = setTimeout(revPump, Math.max(0, ms)); }
@@ -970,6 +961,17 @@ if ([2, 10, 13, 16, 18].includes(code)) { revStop = msg; return; }        // key
 revPauseUntil = Date.now() + (code === 5 ? 60000 : code === 8 ? 600000 : 60000); // 5 = too many requests, 8 = IP block
   }
 
+  // the faction whose revivable flags are due (enemy first), or null when both are fresh
+  function revDueFaction(now) {
+if (!state) return null;
+const { ours, enemy } = sides(), ttl = revTtl();
+for (const f of [enemy, ours]) {
+  const fid = f && f.info && f.info.faction_id;
+  if (fid && now - (revFactionAt[fid] || 0) >= ttl) return fid;
+}
+return null;
+  }
+
   async function revPump() {
 revTimer = null;
 if (revRunning) return;
@@ -978,41 +980,30 @@ const key = GM_getValue('tornKey', '');
 if (!key || revStop || document.hidden || !document.getElementById(BOX_ID)) return;
 const now = Date.now();
 if (now < revPauseUntil) return revLater(revPauseUntil - now);
-const per = revPerMin();
-revStamps = revStamps.filter(t => now - t < 60000);
-if (revStamps.length >= per) return revLater(60000 - (now - revStamps[0]) + 50);
-const gap = 60000 / per, last = revStamps[revStamps.length - 1] || 0;  // spread calls evenly, no bursts
-if (now - last < gap) return revLater(gap - (now - last));
-const id = revNextId(now);
-if (id == null) return revLater(30000);                                   // all fresh - look again later
+const fid = revDueFaction(now);
+if (fid == null) {                                                      // both fresh: wake when the older one is due
+  const ages = Object.values(revFactionAt);
+  return revLater(ages.length ? Math.max(5000, revTtl() - (now - Math.min(...ages))) : 30000);
+}
 revRunning = true;
-revStamps.push(now);
-revInFlight = id; revPatch(id);                // show the spinner on that row while we wait
-let changed = false;
+revInFlight = fid; revPatchAll();               // spinners on rows we know nothing about yet
 try {
-  const res = await req('GET', `https://api.torn.com/v2/user/${id}/profile?striptags=true&comment=dss-ty`,
-    { accept: 'application/json', Authorization: `ApiKey ${key}` });
-  if (res && res.error) {
-    if (res.error.code === 6 || res.error.code === 7) { revKeep(id); changed = true; } // bad id: don't retry for a while
-    else revOnApiError(res.error);
-  } else if (res && res.profile && typeof res.profile.revivable === 'boolean') {
-    revCache[id] = { v: res.profile.revivable, t: Date.now() }; changed = true;
-  } else {
-    revKeep(id); changed = true;
-  }
+  const got = await liveFetch(fid);              // also records revivable (revNoteMembers) and live statuses
+  if (!got) revFactionAt[fid] = Date.now();      // failed read: don't hammer, try again next interval
 } catch (e) {
-  revPauseUntil = Date.now() + (e.network ? 15000 : 60000);
+  revPauseUntil = Date.now() + (e && e.network ? 15000 : 60000);
 } finally { revRunning = false; revInFlight = null; }
-if (changed) revSave();
-revPatch(id);
-revLater(0);
+revPatchAll();
+revLater(1000);
   }
 
-  // a failed check keeps whatever we last knew (just pushes the next retry back)
-  function revKeep(id) {
-const prev = revCache[id];
-revCache[id] = { v: prev && typeof prev.v === 'boolean' ? prev.v : null, t: Date.now() };
+  // refresh every revive cell in place (after a faction read)
+  function revPatchAll() {
+const box = document.getElementById(BOX_ID);
+if (!box) return;
+box.querySelectorAll('td[data-rev]').forEach(td => revPatch(+td.dataset.rev));
   }
+
   // best known answer: our own last check, otherwise the (older) flag Tyronic stores on each member
   function revValue(id) {
 const e = revCache[id];
@@ -1024,7 +1015,7 @@ return null;
   function revInfo(id) {
 const r = revValue(id);
 if (!r) {   // nothing known from anywhere yet
-  if (revInFlight === id) return { cls: 'none rev-busy', html: ICON.spin, tip: 'Checking\u2026' };
+  if (revInFlight != null) return { cls: 'none rev-busy', html: ICON.spin, tip: 'Checking\u2026' };
   return { cls: 'none rev-wait', html: ICON.clock, tip: revStop ? `Checks stopped\n${revStop}` : 'Queued' };
 }
 // absolute time (not "5m ago"), so the cell's markup doesn't change every minute and force a table rebuild
@@ -1598,6 +1589,7 @@ for (const r of res.members) {
 }
 live[fid] = { t, rows };
 planeSave();
+revNoteMembers(fid, res.members, t);
 return { hit, t };
   }
 
@@ -3067,15 +3059,9 @@ box.innerHTML = `
           <span class="poll-saved"></span>
         </div>
         <div class="cfg-row cfg-poll">
-          <label for="dss-rev">Revive checks</label>
-          <input id="dss-rev" type="number" min="5" max="${REV_MAX}" step="1" inputmode="numeric">
-          <span class="muted">calls / minute <small>(Torn allows 100/min across all your keys)</small></span>
-          <span class="rev-saved"></span>
-        </div>
-        <div class="cfg-row cfg-poll">
           <label for="dss-revevery">Re-check revives every</label>
           <input id="dss-revevery" type="number" min="${REV_EVERY_MIN}" max="${REV_EVERY_MAX}" step="1" inputmode="numeric">
-          <span class="muted">minutes <small>(minimum ${REV_EVERY_MIN})</small></span>
+          <span class="muted">minutes <small>(one call per faction; minimum ${REV_EVERY_MIN})</small></span>
           <span class="revevery-saved"></span>
         </div>
         <div class="cfg-row cfg-poll">
@@ -3294,15 +3280,6 @@ box.querySelector('.mcm-idle').addEventListener('change', e => { merc.idle = Num
 box.querySelector('.mcm-skip').addEventListener('change', e => { merc.skipHosp = e.target.checked; mercSave(); });
 box.querySelector('.mcm-out').addEventListener('focus', e => e.target.select());
 box.querySelector('.cfg .keyin').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); saveKey(e.target.value); } });
-const revInp = box.querySelector('#dss-rev');
-revInp.addEventListener('change', () => {
-  const v = Math.min(REV_MAX, Math.max(5, Math.round(Number(revInp.value) || REV_DEFAULT)));
-  revInp.value = v;
-  GM_setValue('revPerMin', v);
-  revKick();
-  const sv = box.querySelector('.rev-saved'); sv.textContent = `Saved \u2014 ${v}/min`;
-  setTimeout(() => { sv.textContent = ''; }, 2000);
-});
 const warnInp = box.querySelector('#dss-dibwarn');
 warnInp.addEventListener('change', () => {
   const raw = Number(warnInp.value);

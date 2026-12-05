@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DSS: Unified Script Manager
 // @namespace    http://tampermonkey.net/
-// @version      0.8.2
+// @version      0.8.4
 // @description  Unified manager for DSS (Dsuttz Scripts) modules
 // @author       Dsuttz [1561637]
 // @match        https://www.torn.com/*
@@ -29,7 +29,7 @@
 
 'use strict';
 // src/core/constants.js
-	var DSS_VERSION = "0.8.2";
+	var DSS_VERSION = "0.8.4";
 	var SETTINGS_KEY = "dss_settings";
 	var MODULES_KEY = "dss_modules";
 	var API_BASE = "https://api.torn.com/v2";
@@ -73,6 +73,233 @@
 			return { valid: false };
 		}
 	}
+
+// src/core/module-theme.js
+	var N = {
+		bg: "#0b1622",
+		card: "#12212f",
+		row: "#101e2b",
+		head: "#0f1c28",
+		line: "#1f3a52",
+		field: "#2a4a66",
+		text: "#e6f1f8",
+		soft: "#cfe6f5",
+		muted: "#8fb3cc",
+		accent: "#00bfff",
+		ink: "#04121c"
+	};
+	var MODULE_THEME_CSS = `
+/* ── Shared pop-up shell (chain, OC reminder, cash, execute alert) ── */
+html body #chain-target-dialog .dialog-content,
+html body #oc-reminder-dialog .dialog-content,
+html body #cash-alert-dialog .dialog-content,
+html body #tc-mob-dialog .tc-mob-content {
+  background:${N.bg}; border-radius:10px; color:${N.text};
+  font-family:Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+html body #chain-target-dialog p, html body #oc-reminder-dialog p, html body #cash-alert-dialog p { color:${N.muted}; }
+html body #chain-target-dialog .dialog-close, html body #oc-reminder-dialog .dialog-close,
+html body #cash-alert-dialog .dialog-close, html body #tc-mob-dialog .tc-mob-close {
+  background:transparent; border:1px solid ${N.field}; color:${N.muted}; border-radius:6px;
+}
+html body #chain-target-dialog .dialog-close:hover, html body #oc-reminder-dialog .dialog-close:hover,
+html body #cash-alert-dialog .dialog-close:hover, html body #tc-mob-dialog .tc-mob-close:hover {
+  background:${N.row}; color:${N.text}; transform:none;
+}
+
+/* ── Chain Monitor: navy pop-up, red stays (alarm) ── */
+html body #chain-target-dialog .dialog-content { border:2px solid #ef4444; }
+html body #chain-target-dialog h3 { color:#ff9a9a; }
+html body #chain-target-dialog .profile-link { color:${N.accent}; }
+html body #chain-target-dialog .profile-link:hover { color:#7fdcff; }
+html body #chain-target-dialog .btn-attack { background:#ef4444; border-radius:6px; }
+html body #chain-target-dialog .btn-new-target { background:transparent; border:1px solid ${N.field}; color:${N.soft}; border-radius:6px; }
+html body #chain-target-dialog .btn-new-target:hover { background:${N.row}; border-color:${N.accent}; transform:none; }
+
+/* ── Attack Enhancer: execute alert keeps red ── */
+html body #tc-mob-dialog .tc-mob-content { border:2px solid rgba(239,68,68,.7); }
+html body #tc-mob-dialog .tc-mob-desc { color:${N.muted}; }
+html body #tc-mob-dialog .tc-mob-stat { background:${N.row}; border:1px solid ${N.line}; }
+html body #tc-mob-dialog .tc-mob-btn { background:transparent; border:1px solid ${N.field}; color:${N.soft}; border-radius:6px; }
+html body #tc-mob-dialog .tc-mob-btn:hover { background:${N.row}; border-color:${N.accent}; color:${N.text}; transform:none; }
+
+/* ── OC Join Reminder ── */
+html body #oc-reminder-dialog .dialog-content { border:2px solid rgb(96,165,250); }
+html body #oc-reminder-dialog h3 { color:${N.accent}; }
+html body #oc-reminder-dialog .btn-join { background:${N.accent}; color:${N.ink}; border-radius:6px; }
+html body #oc-reminder-dialog .btn-join:hover { filter:brightness(1.1); }
+html body #oc-reminder-dialog .btn-dismiss { background:transparent; border:1px solid ${N.field}; color:${N.soft}; border-radius:6px; }
+html body #oc-reminder-dialog .btn-dismiss:hover { background:${N.row}; }
+
+/* ── Cash Monitor: navy, green kept for money ── */
+html body #cash-alert-dialog .dialog-content { border:2px solid rgb(34,197,94); }
+html body #cash-alert-dialog h3 { color:#7fe0b0; }
+html body #cash-alert-dialog .cash-amount { color:#4ade80; }
+html body #cash-alert-dialog .btn-vault { background:#22c55e; color:${N.ink}; border-radius:6px; }
+html body #cash-alert-dialog .btn-vault:hover { filter:brightness(1.1); }
+html body #cash-alert-dialog .btn-faction-vault, html body #cash-alert-dialog .btn-trade {
+  background:transparent; border:1px solid ${N.field}; color:${N.soft}; border-radius:6px; }
+html body #cash-alert-dialog .btn-faction-vault:hover, html body #cash-alert-dialog .btn-trade:hover { background:${N.row}; border-color:${N.accent}; transform:none; }
+html body #cash-alert-dialog .btn-dismiss { background:transparent; border:1px solid ${N.line}; color:${N.muted}; border-radius:6px; }
+html body #cash-alert-dialog .btn-dismiss:hover { background:${N.row}; }
+
+/* ── Attack Enhancer: war status bar + settings ── */
+html body #tc-online-status-wrap { background:${N.bg}; border:1px solid ${N.line}; border-radius:8px; overflow:hidden; }
+html body #tc-status-header, html body #tae-toggle-wrap { background:${N.head}; border-bottom:1px solid ${N.line}; }
+html body #tc-status-header:hover, html body #tae-toggle-wrap:hover { background:#13283a; }
+html body #tc-status-header-label, html body #tae-toggle-label { color:${N.accent}; letter-spacing:.1em; }
+html body #tc-status-header-arrow, html body #tae-toggle-arrow { color:${N.muted}; }
+html body #tc-online-status-bar, html body #tc-mob-config-row { background:${N.bg}; }
+html body .tc-mob-config-label, html body .tc-mob-pct-label, html body .tc-mob-prefix { color:${N.muted}; }
+html body #tc-mob-toggle, html body .tc-sort-btn { background:#1a2f42; border:0; border-radius:999px; color:${N.soft}; }
+html body #tc-mob-toggle:hover, html body .tc-sort-btn:hover { background:#21384e; color:${N.text}; }
+html body #tc-mob-toggle.active, html body .tc-sort-btn.tc-sort-active { background:${N.accent}; color:${N.ink}; }
+html body #tc-mob-input, html body .tc-mob-cd-input, html body #tae-settings .tae-threshold-input {
+  background:${N.row}; border:1px solid ${N.field}; border-radius:5px; color:${N.text}; }
+html body #tc-mob-input:focus, html body .tc-mob-cd-input:focus, html body #tae-settings .tae-threshold-input:focus { border-color:${N.accent}; }
+html body #tae-settings, html body #tae-hud-wrap { background:${N.bg}; border-bottom:1px solid ${N.line}; color:${N.soft}; }
+html body #tae-settings .tae-label, html body #tae-hud-wrap .tae-label { color:${N.muted}; }
+html body #tae-settings .tae-row-break, html body #tae-hud-wrap .tae-row-break { background:${N.line}; }
+html body #tae-settings .tae-btn, html body #tae-hud-wrap .tae-btn { background:#1a2f42; border:0; border-radius:999px; color:${N.soft}; }
+html body #tae-settings .tae-btn:hover, html body #tae-hud-wrap .tae-btn:hover { background:#21384e; color:${N.text}; }
+html body #tae-settings .tae-btn.active, html body #tae-settings .tae-btn.active-green,
+html body #tae-hud-wrap .tae-btn.active, html body #tae-hud-wrap .tae-btn.active-green { background:${N.accent}; color:${N.ink}; }
+html body #tae-hud-wrap .tae-badge { background:#1a2f42; border-color:${N.line}; color:${N.text}; }
+html body #tae-settings .tae-btn.active-green, html body #tae-hud-wrap .tae-btn.active-green {
+  background:rgba(34,197,94,.2); box-shadow:inset 0 0 0 1px rgba(34,197,94,.6); color:#7ee2a0; }
+html body #tc-mob-dialog .tc-mob-stat { background:rgba(239,68,68,.08); border:1px solid rgba(239,68,68,.25); }
+
+/* ── Hospital Revive Filter ── */
+html body #hospital-revive-filter-bar { background:${N.bg}; border:1px solid ${N.line}; border-radius:8px; color:${N.soft}; }
+html body #hospital-revive-filter-bar .hrf-label { color:${N.muted}; }
+html body #hospital-revive-filter-bar .hrf-divider { background:${N.line}; }
+html body .hrf-toggle-btn { background:${N.accent}; border:0; border-radius:999px; color:${N.ink}; font-weight:600; }
+html body .hrf-toggle-btn.off { background:#1a2f42; color:${N.soft}; }
+html body .hrf-toggle-btn { background:rgba(34,197,94,.2); box-shadow:inset 0 0 0 1px rgba(34,197,94,.6); color:#7ee2a0; }
+html body .hrf-toggle-btn.off { background:rgba(239,68,68,.15); box-shadow:inset 0 0 0 1px rgba(239,68,68,.55); color:#ff9a9a; }
+html body .hrf-status-label input { accent-color:${N.accent}; }
+html body .hrf-slider { background:#1a2f42; }
+html body .hrf-slider::-webkit-slider-thumb { background:${N.accent}; border-color:${N.accent}; }
+html body .hrf-slider::-moz-range-thumb { background:${N.accent}; border-color:${N.accent}; }
+html body .hrf-slider-val { color:${N.text}; }
+
+/* ── Faction Family Buttons: navy boxes, button type colours kept ── */
+html body #ffb-config, html body .ffb-button-section { background:${N.bg}; border:1px solid ${N.line}; border-radius:8px; }
+html body #ffb-config.config-open #ffb-config-header, html body .ffb-button-section.section-open .ffb-section-header { border-bottom-color:${N.line}; }
+html body #ffb-config-header, html body .ffb-section-header { background:${N.head}; }
+html body #ffb-config-header:hover, html body .ffb-section-header:hover { background:#13283a; }
+html body .ffb-header-label { color:${N.accent}; }
+html body .ffb-header-arrow, html body .ffb-section-arrow, html body .ffb-section-count { color:${N.muted}; }
+html body .ffb-label { color:${N.muted}; }
+html body .ffb-row-break { background:${N.line}; }
+html body .ffb-btn, html body .ffb-bpr-btn { background:#1a2f42; border-color:transparent; color:${N.soft}; }
+html body .ffb-btn:hover, html body .ffb-bpr-btn:hover { background:#21384e; color:${N.text}; }
+html body .ffb-btn.active, html body .ffb-bpr-btn.active { background:${N.accent}; border-color:${N.accent}; color:${N.ink}; }
+html body .ffb-input, html body .ffb-edit-type { background:${N.row}; border-color:${N.field}; color:${N.text}; }
+html body .ffb-input:focus, html body .ffb-edit-type:focus { border-color:${N.accent}; }
+html body .ffb-edit-type option { background:${N.row}; color:${N.text}; }
+html body .ffb-faction-tag { background:${N.row}; border-color:${N.line}; color:${N.soft}; }
+html body #ffb-search-dropdown { background:${N.row}; border-color:${N.field}; }
+html body .ffb-suggestion { border-bottom-color:${N.line}; color:${N.soft}; }
+html body .ffb-suggestion:hover { background:#1a3550; }
+html body #ffb-edit-panel { background:${N.row}; border-top-color:${N.line}; }
+html body .ffb-edit-row { background:transparent; }
+html body .ffb-edit-row:hover { background:#13283a; }
+html body .ffb-edit-move { border-color:${N.field}; color:${N.muted}; }
+html body .ffb-toggle { background:#1a2f42; }
+html body .ffb-toggle.on { background:${N.accent}; }
+html body .ffb-toggle.on { background:rgba(34,197,94,.7); }
+
+/* ── Activity Stats ── */
+html body #recruit-stats-panel { background:${N.bg}; border:1px solid ${N.line}; border-radius:8px; color:${N.soft}; }
+html body #recruit-stats-panel .rs-header { background:${N.head}; border-bottom:1px solid ${N.line}; color:${N.accent}; }
+html body .rs-period-btn { background:#1a2f42; border:0; border-radius:999px; color:${N.soft}; padding:2px 9px; }
+html body .rs-period-btn:hover { background:#21384e; color:${N.text}; }
+html body .rs-period-btn.active { background:${N.accent}; color:${N.ink}; }
+html body .rs-collapse-btn, html body .rs-collapse-btn.collapsed { background:transparent; border:1px solid ${N.field}; color:${N.muted}; border-radius:5px; }
+html body .rs-collapse-btn:hover, html body .rs-collapse-btn.collapsed:hover { background:${N.row}; color:${N.text}; }
+html body .rs-collapse-btn { border-color:rgba(34,197,94,.5); color:#7ee2a0; }
+html body .rs-collapse-btn.collapsed { border-color:rgba(239,68,68,.5); color:#ff9a9a; }
+html body #recruit-stats-panel .rs-table thead tr { background:${N.head}; border-bottom:1px solid ${N.line}; }
+html body #recruit-stats-panel .rs-table thead th { color:${N.muted}; }
+html body #recruit-stats-panel .rs-table tbody tr,
+html body #recruit-stats-panel .rs-table tbody tr:nth-child(odd) { background:${N.bg}; border-bottom:1px solid ${N.line}; }
+html body #recruit-stats-panel .rs-table tbody tr:nth-child(even) { background:${N.card}; border-bottom:1px solid ${N.line}; }
+html body #recruit-stats-panel .rs-table tbody tr:hover { background:#13283a; }
+html body #recruit-stats-panel .rs-table td.rs-label, html body #recruit-stats-panel .rs-table td.rs-perday { color:${N.muted}; }
+html body #recruit-stats-panel .rs-table td.rs-amount { color:${N.text}; }
+html body #recruit-stats-panel .rs-table td.positive { color:#4ade80; }
+html body #recruit-stats-panel .rs-table td.negative { color:#f87171; }
+html body #recruit-stats-panel .rs-loading { color:${N.muted}; }
+html body #recruit-stats-panel .rs-footer { background:${N.head}; border-top:1px solid ${N.line}; color:${N.muted}; }
+html body .rs-copy-btn { background:transparent; border:1px solid ${N.field}; border-radius:5px; color:${N.soft}; }
+html body .rs-copy-btn:hover { background:${N.row}; color:${N.text}; }
+
+/* ── Faction War Pay (its pop-ups carry inline styles, hence !important) ── */
+html body .fm-navy { background:${N.bg} !important; border:1px solid ${N.line} !important; border-radius:10px !important; color:${N.soft} !important;
+  font-family:Inter, system-ui, -apple-system, "Segoe UI", sans-serif; }
+html body .fm-navy h3 { color:${N.text} !important; }
+html body .fm-navy .fm-navy-head { background:${N.head} !important; border-bottom:1px solid ${N.line} !important; }
+html body .fm-navy table { color:${N.soft} !important; }
+html body .fm-navy thead tr { background:${N.head} !important; }
+html body .fm-navy th { border-bottom:1px solid ${N.line} !important; color:${N.muted} !important; }
+html body .fm-navy td { border-bottom-color:${N.line} !important; }
+html body .fm-navy textarea, html body .fm-navy input[type=text] {
+  background:${N.row} !important; border:1px solid ${N.field} !important; border-radius:6px !important; color:${N.text} !important; }
+html body .fm-navy .torn-btn { background:transparent !important; background-image:none !important; border:1px solid ${N.field} !important;
+  border-radius:6px !important; color:${N.soft} !important; text-shadow:none !important; box-shadow:none !important; height:auto !important;
+  min-height:0 !important; line-height:1.2 !important; padding:7px 14px !important; font:600 12px Inter, system-ui, -apple-system, "Segoe UI", sans-serif !important;
+  text-transform:none !important; letter-spacing:normal !important; }
+html body .fm-navy .torn-btn:disabled { opacity:.45 !important; cursor:default !important; }
+html body .fm-navy .torn-btn:hover:not(:disabled) { border-color:${N.accent} !important; color:${N.text} !important; }
+html body .fm-navy .torn-btn.ctaButton___waMIZ, html body .fm-navy .torn-btn.fm-primary { background:${N.accent} !important; border-color:${N.accent} !important; color:${N.ink} !important; font-weight:700 !important; }
+html body .fm-navy tbody tr { background:transparent !important; }
+html body .fm-navy tbody tr:hover { background:#13283a !important; }
+html body .fm-navy .fm-drop { background:${N.row} !important; border:2px dashed ${N.field} !important; border-radius:8px !important; }
+html body .fm-navy .fm-drop.fm-drag { background:rgba(34,197,94,.1) !important; border-color:#22c55e !important; }
+html body .fm-navy tbody tr.fm-err { background:rgba(239,68,68,.12) !important; }
+html body .fm-navy p { color:${N.muted} !important; }
+html body .torn-btn.fm-pay-btn { background:${N.accent} !important; background-image:none !important; border:1px solid ${N.accent} !important;
+  border-radius:6px !important; color:${N.ink} !important; text-shadow:none !important; box-shadow:none !important;
+  height:auto !important; min-height:0 !important; line-height:1.2 !important; padding:9px 14px !important;
+  font:700 12px Inter, system-ui, -apple-system, "Segoe UI", sans-serif !important; text-transform:none !important; letter-spacing:normal !important; }
+html body .torn-btn.fm-pay-btn:hover:not(:disabled) { filter:brightness(1.1); }
+html body .torn-btn.fm-pay-btn:disabled { background:#1a2f42 !important; border-color:${N.field} !important; color:${N.muted} !important; cursor:default !important; }
+html body .fm-navy .fm-tabs { background:${N.head} !important; border-bottom:1px solid ${N.line} !important; }
+html body .fm-navy .fm-tab { border:0 !important; border-bottom:2px solid transparent !important; border-radius:0 !important; color:${N.muted} !important;
+  padding:9px 14px !important; font-size:11px !important; text-transform:uppercase !important; letter-spacing:.08em !important; }
+html body .fm-navy .fm-tab:hover { color:${N.text} !important; }
+html body .fm-navy .fm-tab.fm-tab-on { border-bottom-color:${N.accent} !important; color:${N.accent} !important; background:transparent !important; }
+
+/* ── Armoury Notes: editor, pop-ups, toasts and bars (row icons untouched) ── */
+html body .an-modal-panel { background:${N.bg}; color:${N.text}; border:1px solid ${N.line}; border-radius:10px;
+  font-family:Inter, system-ui, -apple-system, "Segoe UI", sans-serif; }
+html body .an-modal-title { color:${N.text}; }
+html body .an-label, html body .an-council-sub { color:${N.muted}; opacity:1; }
+html body .an-input, html body .an-textarea { background:${N.row}; border:1px solid ${N.field}; color:${N.text}; }
+html body .an-input:focus, html body .an-textarea:focus { border-color:${N.accent}; outline:none; }
+html body .an-owner-dropdown { background:${N.row}; border-color:${N.field}; }
+html body .an-owner-item { border-bottom-color:${N.line}; }
+html body .an-owner-item:hover { background:#1a3550; }
+html body .an-btn { background:transparent; border:1px solid ${N.field}; color:${N.soft}; border-radius:6px; }
+html body .an-btn:hover { background:${N.row}; border-color:${N.accent}; color:${N.text}; }
+html body .an-btn-primary { background:${N.accent}; border-color:${N.accent}; color:${N.ink}; font-weight:700; }
+html body .an-btn-primary:hover { background:${N.accent}; filter:brightness(1.1); color:${N.ink}; }
+html body .an-btn-danger { background:transparent; border-color:rgba(255,154,154,.5); color:#ff9a9a; }
+html body .an-btn-danger:hover { background:#3a1418; color:#ff9a9a; }
+html body .an-council-section-title { border-bottom-color:${N.line}; }
+html body .an-readonly-banner { background:${N.row}; border-color:${N.line}; color:${N.soft}; }
+html body .an-trade-filter-bar { background:${N.bg}; border-bottom:1px solid ${N.line}; }
+html body .an-trade-filter { color:${N.soft}; }
+html body .an-toast { background:${N.bg}; border-color:${N.line}; color:${N.text}; }
+html body .an-toast.an-toast-error { border-color:rgba(239,68,68,.7); }
+html body .an-toast.an-toast-info { border-color:rgba(0,191,255,.6); }
+html body .an-cat-pick { background:${N.row}; border-color:${N.field}; }
+
+/* ── Item Price Sorter: stale-prices banner only ── */
+html body .dss-price-stale-banner { background:${N.bg}; border:1px solid #5a3a1a; border-radius:8px; color:#f5c56b; }
+html body .dss-price-stale-banner .dss-psb-close { color:${N.muted}; }
+`;
 
 // src/core/storage.js
 	var Storage = {
@@ -181,6 +408,97 @@
 		}
 	};
 
+// src/core/theme.js
+	var THEME_CSS = `
+.dss-page { --t-bg:#0b1622; --t-card:#12212f; --t-row:#101e2b; --t-head:#0f1c28; --t-line:#1f3a52; --t-field:#2a4a66;
+  --t-text:#e6f1f8; --t-soft:#cfe6f5; --t-muted:#8fb3cc; --t-accent:#00bfff; --t-accent-dim:rgba(0,191,255,.14); }
+
+/* Page header */
+.dss-page .content-title h4 { color:var(--t-text); }
+.dss-page .dss-ver { background:var(--t-card); color:var(--t-soft); border:1px solid var(--t-line); }
+.dss-page .dss-ver-tag { background:var(--t-card); color:var(--t-muted); border:1px solid var(--t-line); }
+.dss-page .dss-footer, .dss-page .dss-footer p { color:var(--t-muted); }
+.dss-page a, .dss-page .t-blue { color:var(--t-accent); }
+
+/* Sidebar */
+.dss-page .dss-sidebar { background:var(--t-bg); border:1px solid var(--t-line); border-radius:8px; padding:10px; }
+.dss-page .dss-sb-title { color:var(--t-muted); font-size:10px; letter-spacing:1.2px; }
+.dss-page .dss-sb-item { color:var(--t-soft); border-radius:6px; }
+.dss-page .dss-sb-item:hover { background:#13283a; color:var(--t-text); }
+.dss-page .dss-sb-item.active { background:#1a3550; color:var(--t-accent); }
+.dss-page .dss-mobile-nav { background-color:var(--t-bg); border:1px solid var(--t-field); color:var(--t-text); border-radius:6px; }
+
+/* Panels: replace Torn's grey title bar + body with one navy card */
+.dss-page .dss-panel > .title-black, .dss-page .dss-main .title-black {
+  background:var(--t-head); background-image:none; border:1px solid var(--t-line); border-bottom:0;
+  border-radius:8px 8px 0 0; color:var(--t-text); text-shadow:none; }
+.dss-page .dss-main .title-black h6 { color:var(--t-text); }
+.dss-page .dss-main .cont-gray { background:var(--t-bg); border:1px solid var(--t-line); border-top:1px solid var(--t-line); border-radius:0 0 8px 8px; color:var(--t-soft); }
+.dss-page .dss-desc, .dss-page .dss-help { color:var(--t-muted); }
+.dss-page .dss-hr { border-top-color:var(--t-line); }
+
+/* Cards (guides, privacy, instructions, module meta) */
+.dss-page .dss-guide { color:var(--t-soft); }
+.dss-page .dss-guide-card, .dss-page .dss-pcard, .dss-page .dss-instructions, .dss-page .dss-agree-box, .dss-page .dss-mod-meta {
+  background:var(--t-card); border:1px solid var(--t-line); border-radius:8px; }
+.dss-page .dss-guide-card-header, .dss-page .dss-pcard-h {
+  background:var(--t-head); border-bottom:1px solid var(--t-line); color:var(--t-accent); letter-spacing:1px; }
+.dss-page .dss-guide-card-body, .dss-page .dss-pcard-b { color:var(--t-soft); }
+.dss-page .dss-guide-card-body strong, .dss-page .dss-mod-meta strong, .dss-page .dss-step strong { color:var(--t-text); }
+.dss-page .dss-pq, .dss-page .dss-step p, .dss-page .dss-mod-meta li, .dss-page .dss-note { color:var(--t-muted); }
+.dss-page .dss-pa { color:#7fe0b0; }
+.dss-page .dss-note { border-top-color:var(--t-line); }
+.dss-page .dss-instr-title { color:var(--t-accent); }
+.dss-page .dss-step-n { background:var(--t-accent); color:#04121c; }
+.dss-page .dss-agree-label { color:var(--t-text); }
+.dss-page input[type=checkbox] { accent-color:var(--t-accent); }
+
+/* Status boxes */
+.dss-page .dss-status { border-radius:8px; border:1px solid var(--t-line); border-left-width:4px; }
+.dss-page .dss-status-ok { background:#0f2a24; border-left-color:#4caf50; }
+.dss-page .dss-status-warn { background:#2a2110; border-left-color:#ff9800; }
+.dss-page .dss-status strong { color:var(--t-text); }
+.dss-page .dss-status p { color:var(--t-muted); }
+.dss-page .dss-donate-box { background:#0f2a24; border:1px solid #1d4a3a; border-radius:8px; }
+.dss-page .dss-donate-box p { color:var(--t-muted); }
+.dss-page .dss-donate-title { color:#7fe0b0; }
+
+/* Forms and buttons */
+.dss-page .dss-label { color:var(--t-text); }
+.dss-page .dss-input { background:var(--t-row); border:1px solid var(--t-field); border-radius:6px; color:var(--t-text); }
+.dss-page .dss-input:focus { border-color:var(--t-accent); box-shadow:0 0 0 2px rgba(0,191,255,.15); }
+.dss-page .dss-btn-icon { background:var(--t-row); border:1px solid var(--t-field); border-radius:6px; color:var(--t-soft); }
+.dss-page .dss-btn-icon:hover { background:#13283a; color:var(--t-accent); }
+.dss-page .dss-main .torn-btn { background:transparent; background-image:none; border:1px solid var(--t-field); border-radius:6px;
+  color:var(--t-soft); text-shadow:none; box-shadow:none; height:auto; line-height:1; padding:9px 14px; }
+.dss-page .dss-main .torn-btn:hover { border-color:var(--t-accent); color:var(--t-text); }
+
+/* Module list */
+.dss-page .dss-mod-tools .dss-input { font-family:inherit; }
+.dss-page .dss-mod-filter-btn { background:#1a2f42; border:0; border-radius:999px; color:var(--t-soft); padding:6px 12px; }
+.dss-page .dss-mod-filter-btn:hover { background:#21384e; }
+.dss-page .dss-mod-filter-btn.active { background:var(--t-accent); color:#04121c; font-weight:600; }
+.dss-page .dss-mod-group { background:var(--t-row); border:1px solid var(--t-line); border-radius:8px; }
+.dss-page .dss-mod-group-h { background:var(--t-head); color:var(--t-accent); letter-spacing:1.2px; }
+.dss-page .dss-mod-group-h:hover { background:#13283a; }
+.dss-page .dss-mod-group-count { color:var(--t-muted); }
+.dss-page .dss-mod-row { border-bottom-color:var(--t-line); }
+.dss-page .dss-mod-name { color:var(--t-text); }
+.dss-page .dss-mod-desc { color:var(--t-muted); }
+.dss-page .dss-mod-ver { background:var(--t-card); color:var(--t-muted); border:1px solid var(--t-line); }
+
+/* Badges and switches */
+.dss-page .dss-badge.on { background:#0f3a2a; color:#7fe0b0; }
+.dss-page .dss-badge.off { background:#1a2f42; color:var(--t-muted); }
+.dss-page .dss-switch-s { background:var(--t-row); border-color:var(--t-field); }
+.dss-page .dss-switch-s:before { background:var(--t-muted); }
+.dss-page .dss-switch input:checked + .dss-switch-s { background:var(--t-accent); border-color:var(--t-accent); }
+.dss-page .dss-switch input:checked + .dss-switch-s:before { background:#04121c; }
+
+/* The OC settings card already sits on navy: drop its own background so it blends in. */
+.dss-page .dss-guide-card-body > #dss-ocp-admin > .ocp { background:transparent; padding:2px 0; }
+`;
+
 // src/core/ui.js
 	var MODULE_ICONS = {
 		"faction-family-buttons": "👨‍👩‍👧‍👦",
@@ -280,6 +598,52 @@
             </div>`;
 			this.injectStyles();
 			this.attachListeners();
+			this.collapseInfoCards(host);
+		},
+		/**
+		* Module guide sections with no settings in them (no inputs, buttons or placeholders a module fills in)
+		* fold up behind their header, collapsed by default. A section the user opens stays open next time.
+		*/
+		collapseInfoCards(root) {
+			const KEY = "dss_guide_open";
+			const open = Storage._get(KEY, {}) || {};
+			root.querySelectorAll(".dss-panel[data-panel^=\"mod-\"] .dss-guide > .dss-guide-card").forEach((card) => {
+				if (card.tagName === "DETAILS" || card.dataset.dssFold) return;
+				const header = Array.from(card.children).find((el) => el.classList.contains("dss-guide-card-header"));
+				const body = Array.from(card.children).find((el) => el.classList.contains("dss-guide-card-body"));
+				if (!header || !body) return;
+				if (body.querySelector("input, select, textarea, button, [id]")) return;
+				const panel = card.closest(".dss-panel").dataset.panel;
+				const id = panel + "|" + header.textContent.trim();
+				card.dataset.dssFold = "1";
+				header.classList.add("dss-fold-head");
+				header.setAttribute("role", "button");
+				header.setAttribute("tabindex", "0");
+				const arrow = document.createElement("span");
+				arrow.className = "dss-fold-arrow";
+				arrow.setAttribute("aria-hidden", "true");
+				header.appendChild(arrow);
+				const apply = (isOpen) => {
+					card.classList.toggle("dss-folded", !isOpen);
+					header.setAttribute("aria-expanded", String(isOpen));
+					arrow.textContent = isOpen ? "▾" : "▸";
+				};
+				apply(!!open[id]);
+				const toggle = () => {
+					const isOpen = card.classList.contains("dss-folded");
+					apply(isOpen);
+					if (isOpen) open[id] = true;
+					else delete open[id];
+					Storage._set(KEY, open);
+				};
+				header.addEventListener("click", toggle);
+				header.addEventListener("keydown", (e) => {
+					if (e.key === "Enter" || e.key === " ") {
+						e.preventDefault();
+						toggle();
+					}
+				});
+			});
 		},
 		clear() {
 			if (this._hostObserver) {
@@ -388,7 +752,7 @@
                             <div class="dss-pcard-h">Key Storage & Sharing</div>
                             <div class="dss-pcard-b">
                                 <p class="dss-pq">Will the API key be stored securely and who can access it?</p>
-                                <div class="dss-pa">Stored locally. If Armoury Notes is enabled, it is sent to the DSS notes server to verify your identity and faction. If Med X Revive is enabled, it is sent to medx.fun to verify your identity as the requestor with each revive request</div>
+                                <div class="dss-pa">Stored locally. If Armoury Notes is enabled, it is sent to the DSS notes server to verify your identity and faction. If Med X Revive is enabled, it is sent to medx.fun to verify your identity as the requestor with each revive request. If the OC Prioritiser is enabled, it is sent once to the Family X OC service to confirm your faction; the service doesn't store it</div>
                             </div>
                         </div>
                         <div class="dss-pcard">
@@ -406,7 +770,7 @@
                         </label>
                     </div>
                     <div class="dss-note">
-                        All data is stored locally in your browser using Tampermonkey's storage. Your API key never leaves your device except for direct calls to Torn's official API and, if Armoury Notes is enabled, to the DSS notes server for access checks, and if Med X Revive is enabled, to medx.fun when you request a revive..
+                        All data is stored locally in your browser using Tampermonkey's storage. Your API key never leaves your device except for direct calls to Torn's official API and, if Armoury Notes is enabled, to the DSS notes server for access checks, if Med X Revive is enabled, to medx.fun when you request a revive, and if the OC Prioritiser is enabled, to the Family X OC service once to confirm your faction (it isn't stored there).
                     </div>
                 </div>
             </div>`;
@@ -895,6 +1259,11 @@
             .dss-guide-card-body strong { color:var(--default-color,#ccc); }
             .dss-guide-card-body p { margin:0 0 8px; }
             .dss-guide-card-body p:last-child { margin-bottom:0; }
+            .dss-fold-head { cursor:pointer; user-select:none; display:flex; justify-content:space-between; align-items:center; }
+            .dss-fold-head:hover { filter:brightness(1.15); }
+            .dss-guide-card.dss-folded > .dss-guide-card-body { display:none; }
+            .dss-guide-card.dss-folded > .dss-guide-card-header { border-bottom:0; }
+            .dss-fold-arrow { font-size:10px; margin-left:8px; }
 
             /* Toggle switch */
             .dss-switch { position:relative; display:inline-block; width:40px; height:22px; flex-shrink:0; }
@@ -944,6 +1313,12 @@
 
             `;
 			document.head.appendChild(s);
+			if (!document.getElementById("dss-theme")) {
+				const t = document.createElement("style");
+				t.id = "dss-theme";
+				t.textContent = THEME_CSS;
+				document.head.appendChild(t);
+			}
 		}
 	};
 
@@ -1136,6 +1511,12 @@
 
 // src/core/init.js
 	function init() {
+		if (!document.getElementById("dss-module-theme")) {
+			const t = document.createElement("style");
+			t.id = "dss-module-theme";
+			t.textContent = MODULE_THEME_CSS;
+			(document.head || document.documentElement).appendChild(t);
+		}
 		addSidebarButton();
 		if (window.location.hash.startsWith("#/dss/")) {
 			if (!window.location.pathname.includes("/city.php")) {
@@ -1310,7 +1691,6 @@
 					box.querySelector("[data-a=key]").classList.toggle("on", open);
 					if (open) {
 						cfg.querySelector("#dss-poll").value = pollMs() / 1e3;
-						cfg.querySelector("#dss-rev").value = revPerMin();
 						cfg.querySelector("#dss-revevery").value = revEvery();
 						cfg.querySelector("#dss-dibwarn").value = dibWarnSec();
 						cfg.querySelectorAll(".seg[data-g=pres] button").forEach((b) => b.classList.toggle("on", b.dataset.v === presMode()));
@@ -2507,7 +2887,7 @@
 						go.disabled = false;
 					}
 				}
-				const REV_EVERY_MIN = 5, REV_EVERY_MAX = 60, REV_EVERY_DEFAULT = 10;
+				const REV_EVERY_MIN = 1, REV_EVERY_MAX = 60, REV_EVERY_DEFAULT = 2;
 				const revEvery = () => Math.min(REV_EVERY_MAX, Math.max(REV_EVERY_MIN, Math.round(Number(GM_getValue("revEveryMin", REV_EVERY_DEFAULT)) || REV_EVERY_DEFAULT)));
 				const revTtl = () => revEvery() * 60 * 1e3;
 				const WARN_MAX = 300, WARN_DEFAULT = 30;
@@ -2517,8 +2897,6 @@
 				};
 				const dibWarnMs = () => dibWarnSec() * 1e3;
 				const REV_KEEP = 7 * 24 * 3600 * 1e3;
-				const REV_DEFAULT = 30, REV_MAX = 90;
-				const revPerMin = () => Math.min(REV_MAX, Math.max(5, Math.round(Number(GM_getValue("revPerMin", REV_DEFAULT)) || REV_DEFAULT)));
 				let revCache = (() => {
 					const c = GM_getValue("revCache", null), out = {}, now = Date.now();
 					if (c && typeof c === "object") {
@@ -2526,7 +2904,7 @@
 					}
 					return out;
 				})();
-				let revWanted = [];
+				const revFactionAt = {};
 				let revStamps = [];
 				let revInFlight = null;
 				let revTimer = null, revRunning = false, revPauseUntil = 0, revStop = null, revSaveTimer = null;
@@ -2536,28 +2914,23 @@
 						GM_setValue("revCache", revCache);
 					}, 3e3);
 				}
-				function revPlan(shown, cur, other) {
-					const ids = [], seen = new Set();
-					const add = (id) => {
-						if (id != null && !seen.has(id)) {
-							seen.add(id);
-							ids.push(id);
-						}
-					};
-					shown.filter((m) => m.status_state === "Hospital").forEach((m) => add(m.player_id));
-					shown.forEach((m) => add(m.player_id));
-					(cur || []).forEach((m) => add(m.player_id));
-					(other || []).forEach((m) => add(m.player_id));
-					revWanted = ids;
+				function revPlan() {
 					revKick();
 				}
-				function revNextId(now) {
-					const ttl = revTtl();
-					for (const id of revWanted) {
-						const e = revCache[id];
-						if (!e || now - e.t > ttl) return id;
+				function revNoteMembers(fid, members, t) {
+					let changed = false;
+					for (const r of members || []) {
+						if (r && typeof r.is_revivable === "boolean") {
+							revCache[r.id] = {
+								v: r.is_revivable,
+								t
+							};
+							changed = true;
+						}
 					}
-					return null;
+					if (fid) revFactionAt[fid] = t;
+					if (changed) revSave();
+					return changed;
 				}
 				function revLater(ms) {
 					clearTimeout(revTimer);
@@ -2580,6 +2953,15 @@
 					}
 					revPauseUntil = Date.now() + (code === 5 ? 6e4 : code === 8 ? 6e5 : 6e4);
 				}
+				function revDueFaction(now) {
+					if (!state) return null;
+					const { ours, enemy } = sides(), ttl = revTtl();
+					for (const f of [enemy, ours]) {
+						const fid = f && f.info && f.info.faction_id;
+						if (fid && now - (revFactionAt[fid] || 0) >= ttl) return fid;
+					}
+					return null;
+				}
 				async function revPump() {
 					revTimer = null;
 					if (revRunning) return;
@@ -2587,54 +2969,30 @@
 					if (!key || revStop || document.hidden || !document.getElementById(BOX_ID)) return;
 					const now = Date.now();
 					if (now < revPauseUntil) return revLater(revPauseUntil - now);
-					const per = revPerMin();
-					revStamps = revStamps.filter((t) => now - t < 6e4);
-					if (revStamps.length >= per) return revLater(6e4 - (now - revStamps[0]) + 50);
-					const gap = 6e4 / per, last = revStamps[revStamps.length - 1] || 0;
-					if (now - last < gap) return revLater(gap - (now - last));
-					const id = revNextId(now);
-					if (id == null) return revLater(3e4);
+					const fid = revDueFaction(now);
+					if (fid == null) {
+						const ages = Object.values(revFactionAt);
+						return revLater(ages.length ? Math.max(5e3, revTtl() - (now - Math.min(...ages))) : 3e4);
+					}
 					revRunning = true;
-					revStamps.push(now);
-					revInFlight = id;
-					revPatch(id);
-					let changed = false;
+					revInFlight = fid;
+					revPatchAll();
 					try {
-						const res = await req("GET", `https://api.torn.com/v2/user/${id}/profile?striptags=true&comment=dss-ty`, {
-							accept: "application/json",
-							Authorization: `ApiKey ${key}`
-						});
-						if (res && res.error) {
-							if (res.error.code === 6 || res.error.code === 7) {
-								revKeep(id);
-								changed = true;
-							} else revOnApiError(res.error);
-						} else if (res && res.profile && typeof res.profile.revivable === "boolean") {
-							revCache[id] = {
-								v: res.profile.revivable,
-								t: Date.now()
-							};
-							changed = true;
-						} else {
-							revKeep(id);
-							changed = true;
-						}
+						const got = await liveFetch(fid);
+						if (!got) revFactionAt[fid] = Date.now();
 					} catch (e) {
-						revPauseUntil = Date.now() + (e.network ? 15e3 : 6e4);
+						revPauseUntil = Date.now() + (e && e.network ? 15e3 : 6e4);
 					} finally {
 						revRunning = false;
 						revInFlight = null;
 					}
-					if (changed) revSave();
-					revPatch(id);
-					revLater(0);
+					revPatchAll();
+					revLater(1e3);
 				}
-				function revKeep(id) {
-					const prev = revCache[id];
-					revCache[id] = {
-						v: prev && typeof prev.v === "boolean" ? prev.v : null,
-						t: Date.now()
-					};
+				function revPatchAll() {
+					const box = document.getElementById(BOX_ID);
+					if (!box) return;
+					box.querySelectorAll("td[data-rev]").forEach((td) => revPatch(+td.dataset.rev));
 				}
 				function revValue(id) {
 					const e = revCache[id];
@@ -2654,7 +3012,7 @@
 				function revInfo(id) {
 					const r = revValue(id);
 					if (!r) {
-						if (revInFlight === id) return {
+						if (revInFlight != null) return {
 							cls: "none rev-busy",
 							html: ICON.spin,
 							tip: "Checking…"
@@ -3402,6 +3760,7 @@
 						rows
 					};
 					planeSave();
+					revNoteMembers(fid, res.members, t);
 					return {
 						hit,
 						t
@@ -5272,15 +5631,9 @@
           <span class="poll-saved"></span>
         </div>
         <div class="cfg-row cfg-poll">
-          <label for="dss-rev">Revive checks</label>
-          <input id="dss-rev" type="number" min="5" max="${REV_MAX}" step="1" inputmode="numeric">
-          <span class="muted">calls / minute <small>(Torn allows 100/min across all your keys)</small></span>
-          <span class="rev-saved"></span>
-        </div>
-        <div class="cfg-row cfg-poll">
           <label for="dss-revevery">Re-check revives every</label>
           <input id="dss-revevery" type="number" min="${REV_EVERY_MIN}" max="${REV_EVERY_MAX}" step="1" inputmode="numeric">
-          <span class="muted">minutes <small>(minimum ${REV_EVERY_MIN})</small></span>
+          <span class="muted">minutes <small>(one call per faction; minimum ${REV_EVERY_MIN})</small></span>
           <span class="revevery-saved"></span>
         </div>
         <div class="cfg-row cfg-poll">
@@ -5609,18 +5962,6 @@
 							e.preventDefault();
 							saveKey(e.target.value);
 						}
-					});
-					const revInp = box.querySelector("#dss-rev");
-					revInp.addEventListener("change", () => {
-						const v = Math.min(REV_MAX, Math.max(5, Math.round(Number(revInp.value) || REV_DEFAULT)));
-						revInp.value = v;
-						GM_setValue("revPerMin", v);
-						revKick();
-						const sv = box.querySelector(".rev-saved");
-						sv.textContent = `Saved \u2014 ${v}/min`;
-						setTimeout(() => {
-							sv.textContent = "";
-						}, 2e3);
 					});
 					const warnInp = box.querySelector("#dss-dibwarn");
 					warnInp.addEventListener("change", () => {
@@ -14155,6 +14496,7 @@
 			}
 			function createResultsPanel() {
 				resultsPanel = document.createElement("div");
+				resultsPanel.classList.add("fm-navy");
 				resultsPanel.style.cssText = "display:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:90%;max-width:800px;max-height:80vh;padding:15px;background-color:#1a1a1a;border-radius:8px;border:2px solid #333;box-shadow:0 4px 20px rgba(0,0,0,0.5);z-index:10000;box-sizing:border-box;overflow-y:auto;";
 				const resultsHeader = document.createElement("div");
 				resultsHeader.style.cssText = "display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;padding-bottom:10px;border-bottom:2px solid #333;flex-wrap:wrap;gap:8px;";
@@ -14285,6 +14627,7 @@
 				if (errorMsg) {
 					const errorRow = document.createElement("tr");
 					errorRow.style.cssText = "background-color:rgba(255,68,68,0.1);";
+					errorRow.classList.add("fm-err");
 					const errorCell = document.createElement("td");
 					errorCell.colSpan = 5;
 					errorCell.style.cssText = "padding:8px 10px;font-size:12px;color:#ff4444;border-bottom:1px solid #2a2a2a;";
@@ -14503,8 +14846,10 @@
 			}
 			function showInputModal() {
 				const inputModal = document.createElement("div");
+				inputModal.classList.add("fm-navy");
 				inputModal.style.cssText = "display:block;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:90%;max-width:600px;padding:0;background:#1a1a1a;border-radius:5px;border:1px solid #2a2a2a;box-shadow:0 10px 40px rgba(0,0,0,0.6);z-index:10000;";
 				const inputHeader = document.createElement("div");
+				inputHeader.classList.add("fm-navy-head");
 				inputHeader.style.cssText = "display:flex;justify-content:space-between;align-items:center;padding:15px 20px;background:#222;border-bottom:1px solid #2a2a2a;border-radius:5px 5px 0 0;";
 				const inputTitle = document.createElement("h3");
 				inputTitle.textContent = "Enter Payment Instructions";
@@ -14513,12 +14858,15 @@
 				inputModal.appendChild(inputHeader);
 				const tabContainer = document.createElement("div");
 				tabContainer.style.cssText = "display:flex;gap:0;border-bottom:1px solid #2a2a2a;background-color:#1a1a1a;";
+				tabContainer.classList.add("fm-tabs");
 				const textTab = document.createElement("button");
 				textTab.className = "torn-btn";
+				textTab.classList.add("fm-tab", "fm-tab-on");
 				textTab.textContent = "Manual Entry";
 				textTab.style.cssText = "padding:12px 20px;font-size:12px;flex:1;border-radius:0;border-bottom:2px solid transparent;background-color:transparent;display:flex;align-items:center;justify-content:center;text-transform:uppercase;font-weight:normal;letter-spacing:0.5px;color:#999;";
 				const fileTab = document.createElement("button");
 				fileTab.className = "torn-btn";
+				fileTab.classList.add("fm-tab");
 				fileTab.textContent = "Upload File";
 				fileTab.style.cssText = "padding:12px 20px;font-size:12px;flex:1;border-radius:0;border-bottom:2px solid transparent;background-color:transparent;display:flex;align-items:center;justify-content:center;text-transform:uppercase;font-weight:normal;letter-spacing:0.5px;color:#999;";
 				tabContainer.appendChild(textTab);
@@ -14613,6 +14961,8 @@
 					textTab.style.borderBottom = "2px solid #7ac231";
 					textTab.style.backgroundColor = "rgba(122,194,49,0.1)";
 					textTab.style.color = "#fff";
+					textTab.classList.add("fm-tab-on");
+					fileTab.classList.remove("fm-tab-on");
 					fileTab.style.borderBottom = "2px solid transparent";
 					fileTab.style.backgroundColor = "transparent";
 					fileTab.style.color = "#999";
@@ -14631,6 +14981,7 @@
 				fileInstructionText.style.cssText = "color:#888;font-size:12px;margin:0 0 10px 0;";
 				fileInstructionText.innerHTML = "Upload a .txt or .csv file with format:<br><br><strong>userID,amount</strong> (one per line)";
 				const dropZone = document.createElement("div");
+				dropZone.classList.add("fm-drop");
 				dropZone.style.cssText = "width:100%;padding:40px;margin-bottom:15px;background-color:#0f0f0f;border:2px dashed #333;border-radius:3px;text-align:center;cursor:pointer;transition:all 0.3s ease;box-sizing:border-box;";
 				const dropZoneText = document.createElement("div");
 				dropZoneText.style.cssText = "color:#888;font-size:14px;";
@@ -14643,16 +14994,19 @@
 				dropZone.addEventListener("click", () => fileInput.click());
 				dropZone.addEventListener("dragover", (e) => {
 					e.preventDefault();
+					dropZone.classList.add("fm-drag");
 					dropZone.style.borderColor = "#7ac231";
 					dropZone.style.backgroundColor = "rgba(122,194,49,0.1)";
 				});
 				dropZone.addEventListener("dragleave", (e) => {
 					e.preventDefault();
+					dropZone.classList.remove("fm-drag");
 					dropZone.style.borderColor = "#333";
 					dropZone.style.backgroundColor = "#0f0f0f";
 				});
 				dropZone.addEventListener("drop", (e) => {
 					e.preventDefault();
+					dropZone.classList.remove("fm-drag");
 					dropZone.style.borderColor = "#333";
 					dropZone.style.backgroundColor = "#0f0f0f";
 					if (e.dataTransfer.files.length > 0) {
@@ -14740,6 +15094,8 @@
 					fileTab.style.borderBottom = "2px solid #7ac231";
 					fileTab.style.backgroundColor = "rgba(122,194,49,0.1)";
 					fileTab.style.color = "#fff";
+					fileTab.classList.add("fm-tab-on");
+					textTab.classList.remove("fm-tab-on");
 					textTab.style.borderBottom = "2px solid transparent";
 					textTab.style.backgroundColor = "transparent";
 					textTab.style.color = "#999";
@@ -14756,7 +15112,7 @@
 				document.querySelectorAll(".faction-payment-container").forEach((el) => el.remove());
 				paymentButton = document.createElement("button");
 				paymentButton.type = "button";
-				paymentButton.className = "torn-btn ctaButton___waMIZ silver";
+				paymentButton.className = "torn-btn ctaButton___waMIZ silver fm-pay-btn";
 				paymentButton.textContent = paymentMessage;
 				paymentButton.style.cssText = "margin-top:10px;width:100%;";
 				paymentButton.addEventListener("click", async () => {
