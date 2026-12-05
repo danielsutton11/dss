@@ -132,3 +132,26 @@ test('faction switched off server-side hides the module', async () => {
     await assert.rejects(OcService.editors());
     assert.equal(OcService.allowed(), false);
 });
+
+test('PDA quirks: string status codes and dropped connections are retried', async () => {
+    settings();
+    let tries = 0;
+    const real = globalThis.GM.xmlHttpRequest;
+    globalThis.GM = { xmlHttpRequest: (o) => {
+        if (o.url.endsWith('/auth/session') && tries++ < 2) { setTimeout(() => o.onerror(new Error('handshake')), 0); return; }
+        real({ ...o, onload: (r) => o.onload({ ...r, status: String(r.status) }) });
+    } };
+    await OcService.refresh();
+    assert.equal(tries, 3);
+    assert.equal(OcService.allowed(), true);
+});
+
+test('a request that never answers is given up on instead of hanging', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    settings();
+    globalThis.GM = { xmlHttpRequest: () => { /* PDA dropped it: no callback ever */ } };
+    const p = OcService.refresh();
+    for (let i = 0; i < 10; i++) { t.mock.timers.tick(20000); await Promise.resolve(); await Promise.resolve(); }
+    assert.equal(await p, false);
+    assert.equal(OcService.allowed(), false);
+});

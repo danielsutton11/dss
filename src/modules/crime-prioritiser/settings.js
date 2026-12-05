@@ -55,7 +55,7 @@ function injectStyles() {
 .ocp { --bg:#0b1622; --row:#101e2b; --line:#1f3a52; --field:#2a4a66; --text:#e6f1f8; --muted:#8fb3cc; --accent:#00bfff;
   --h:28px; background:var(--bg); color:var(--text); border-radius:8px; padding:12px; font-size:12px; line-height:1.35;
   display:flex; flex-direction:column; gap:10px; }
-.ocp.pda { --h:36px; font-size:13px; }
+.ocp.pda { --h:30px; font-size:12px; padding:10px; }
 .ocp * { box-sizing:border-box; }
 .ocp p { margin:0; }
 .ocp button { font:inherit; cursor:pointer; }
@@ -73,11 +73,17 @@ function injectStyles() {
 .ocp-btn-primary { background:var(--accent); border-color:var(--accent); color:#04121c; font-weight:700; }
 .ocp-btn-danger { color:#ff9a9a; }
 .ocp-in { background:var(--row); border:1px solid var(--field); border-radius:5px; color:var(--text); font:inherit; min-height:var(--h); padding:0 7px; }
-.ocp.pda .ocp-in { font-size:16px; }
 .ocp input[type=number] { -moz-appearance:textfield; appearance:textfield; }
 .ocp input[type=number]::-webkit-outer-spin-button, .ocp input[type=number]::-webkit-inner-spin-button { -webkit-appearance:none; margin:0; }
 .ocp input[type=checkbox] { width:16px; height:16px; accent-color:var(--accent); margin:0; cursor:pointer; }
-.ocp.pda input[type=checkbox] { width:20px; height:20px; }
+.ocp.pda input[type=checkbox] { width:18px; height:18px; }
+.ocp.pda .ocp-in { font-size:12px; padding:0 6px; }
+.ocp.pda .ocp-grid { grid-template-columns:30px minmax(0,1fr) 52px 48px; column-gap:6px; }
+.ocp.pda .ocp-upd { display:none; }
+.ocp.pda .ocp-rule { gap:6px; padding:5px 6px; }
+.ocp.pda .ocp-ico { width:28px; height:28px; }
+.ocp.pda .ocp-tab { padding:0 8px; }
+.ocp.pda .ocp-toolbar select { max-width:30%; }
 .ocp-toolbar { display:flex; gap:6px; }
 .ocp-toolbar .ocp-search { flex:1; min-width:0; }
 .ocp-list { display:flex; flex-direction:column; border:1px solid var(--line); border-radius:6px; overflow:hidden; }
@@ -193,12 +199,6 @@ class SettingsUI {
     }
 
     async start() {
-        this.host.innerHTML = '<div class="ocp"><p class="ocp-note">Loading your faction\'s settings…</p></div>';
-        try {
-            await OcService.reload();
-        } catch (err) {
-            this.msg = { text: 'Couldn\'t load the latest settings (' + err.message + '). Showing the saved copy.', kind: 'err' };
-        }
         this.root = document.createElement('div');
         this.root.className = 'ocp' + (IS_PDA ? ' pda' : '');
         this.host.innerHTML = '';
@@ -206,7 +206,24 @@ class SettingsUI {
         this.root.addEventListener('click', (ev) => this.onClick(ev));
         this.root.addEventListener('input', (ev) => this.onInput(ev));
         this.root.addEventListener('change', (ev) => this.onChange(ev));
-        this.render();
+
+        // Show the saved copy straight away, then bring it up to date in the background.
+        const cached = !!OcService.config() && OcService.catalogue().length > 0;
+        if (cached) this.render();
+        else this.root.innerHTML = '<p class="ocp-note">Loading your faction\'s settings…</p>';
+        try {
+            await OcService.reload();
+            if (!this.dirtyCrime() && !this.dirtyRules()) {
+                if (this.open) this.draft = this.draftFrom(this.open);
+                this.render();
+            }
+        } catch (err) {
+            if (cached) {
+                this.flash('Couldn\'t reach the OC service (' + err.message + '). Showing your saved copy; saving may fail until it\'s back.', 'err');
+            } else {
+                this.root.innerHTML = '<p class="ocp-note">Couldn\'t reach the OC service (' + e(err.message) + '). <button type="button" class="ocp-btn" data-act="retry-start">Try again</button></p>';
+            }
+        }
     }
 
     // ── data helpers ──
@@ -252,7 +269,7 @@ class SettingsUI {
         const copyOpen = this.confirm === 'copy-open' || this.confirm === 'copy-confirm';
         this.root.innerHTML = `
             <div class="ocp-top">
-                <div class="ocp-top-info"><strong>${e(cfg.name || 'Your faction')}</strong> · ${this.crimes().length} crimes${fetched ? ' · list updated ' + e(ago(fetched)) : ''}</div>
+                <div class="ocp-top-info"><strong>${e(cfg.name || 'Your faction')}</strong> · ${this.crimes().length} crimes${fetched ? '<span class="ocp-upd"> · list updated ' + e(ago(fetched)) + '</span>' : ''}</div>
                 <button type="button" class="ocp-link" data-act="copy-open">${copyOpen ? 'Close copy' : 'Copy from faction'}</button>
                 <button type="button" class="ocp-link" data-act="reload">Refresh</button>
             </div>
@@ -655,6 +672,7 @@ class SettingsUI {
             case 'rules-save': this.saveRules(); break;
             case 'editor-add': this.addEditor(); break;
             case 'reload': this.reloadAll(); break;
+            case 'retry-start': this.start(); break;
             case 'copy-open': this.confirm = (this.confirm === 'copy-open' || this.confirm === 'copy-confirm') ? null : 'copy-open'; this.render(); break;
             case 'copy-run': this.copyFrom(); break;
         }

@@ -1,6 +1,6 @@
 {
   "name": "dss",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "description": "DSS (Dsuttz Scripts) — unified Torn userscript manager",
   "private": true,
   "type": "module",

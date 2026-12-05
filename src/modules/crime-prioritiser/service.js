@@ -1,3 +1,4 @@
+import { IS_PDA } from '../../core/constants.js';
 import { gmRequest } from '../../core/request.js';
 import { Storage } from '../../core/storage.js';
 
@@ -46,28 +47,61 @@ function header(headers, name) {
     return m ? m[1].trim() : null;
 }
 
-function rawRequest(method, path, { body, token, ifMatch, ifNoneMatch } = {}) {
+const REQUEST_TIMEOUT = 15000;
+
+function sleep(ms) {
+    return new Promise(r => setTimeout(r, ms));
+}
+
+/**
+ * One request. Settles exactly once: Torn PDA can drop a connection without
+ * calling any callback, so our own timer rejects it if nothing comes back.
+ */
+function requestOnce(method, path, { body, token, ifMatch, ifNoneMatch } = {}) {
     return new Promise((resolve, reject) => {
+        let done = false;
+        const finish = (fn, v) => { if (done) return; done = true; clearTimeout(timer); fn(v); };
+        const timer = setTimeout(() => finish(reject, Object.assign(new Error('The OC service took too long to answer'), { network: true })), REQUEST_TIMEOUT + 2000);
         const headers = { 'Accept': 'application/json' };
         if (body !== undefined) headers['Content-Type'] = 'application/json';
         if (token) headers['Authorization'] = 'Bearer ' + token;
         if (ifMatch != null) headers['If-Match'] = '"' + ifMatch + '"';
-        if (ifNoneMatch) headers['If-None-Match'] = ifNoneMatch;
-        gmRequest({
-            method,
-            url: BASE + path,
-            headers,
-            data: body !== undefined ? JSON.stringify(body) : undefined,
-            timeout: 15000,
-            onload: (res) => {
-                let data = null;
-                try { data = res.responseText ? JSON.parse(res.responseText) : null; } catch (_) { /* non-JSON */ }
-                resolve({ status: res.status, data, etag: header(res.responseHeaders, 'etag') });
-            },
-            onerror: () => reject(new Error('Could not reach the OC service')),
-            ontimeout: () => reject(new Error('The OC service took too long to answer')),
-        });
+        // PDA's request bridge doesn't handle 304s reliably: always ask for the full answer there.
+        if (ifNoneMatch && !IS_PDA) headers['If-None-Match'] = ifNoneMatch;
+        try {
+            gmRequest({
+                method,
+                url: BASE + path,
+                headers,
+                data: body !== undefined ? JSON.stringify(body) : undefined,
+                timeout: REQUEST_TIMEOUT,
+                onload: (res) => {
+                    const status = Number(res.status || 0);
+                    if (!status) { finish(reject, Object.assign(new Error('Could not reach the OC service'), { network: true })); return; }
+                    let data = null;
+                    try { data = res.responseText ? JSON.parse(res.responseText) : null; } catch (_) { /* non-JSON */ }
+                    finish(resolve, { status, data, etag: header(res.responseHeaders, 'etag') });
+                },
+                onerror: () => finish(reject, Object.assign(new Error('Could not reach the OC service'), { network: true })),
+                ontimeout: () => finish(reject, Object.assign(new Error('The OC service took too long to answer'), { network: true })),
+            });
+        } catch (err) {
+            finish(reject, Object.assign(new Error('Could not reach the OC service'), { network: true }));
+        }
     });
+}
+
+/** Retries connection-level failures (PDA handshake drops); a real HTTP status is an answer. */
+async function rawRequest(method, path, opts = {}) {
+    const attempts = 3;
+    for (let i = 1; ; i++) {
+        try {
+            return await requestOnce(method, path, opts);
+        } catch (err) {
+            if (!err.network || i >= attempts) throw err;
+            await sleep(400 * i);
+        }
+    }
 }
 
 class ServiceError extends Error {
