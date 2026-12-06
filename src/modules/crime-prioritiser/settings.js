@@ -142,6 +142,22 @@ function injectStyles() {
 .ocp-msg:empty { display:none; }
 .ocp-msg.ok { color:#7fe0b0; background:#0f3a2a; } .ocp-msg.err { color:#ff9a9a; background:#3a1418; }
 #dss-ocp-card > summary::-webkit-details-marker { display:none; }
+.ocp-audit-has { cursor:help; }
+.ocp-audit-has:hover, .ocp-audit-has:focus { background:#13273a; outline:none; }
+.ocp-audit-i { display:inline-flex; align-items:center; justify-content:center; width:14px; height:14px; border-radius:50%;
+  border:1px solid var(--field); color:var(--muted); font:italic 700 9px Georgia, serif; flex:none; vertical-align:middle; }
+#ocp-audit-tip { display:none; position:fixed; z-index:100000; max-width:340px; min-width:200px; padding:8px 10px; border-radius:6px;
+  background:#0b1622; border:1px solid #2a4a66; box-shadow:0 8px 24px rgba(0,0,0,.55); color:#e6f1f8;
+  font:12px/1.4 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; pointer-events:none; }
+#ocp-audit-tip.pda { pointer-events:auto; max-width:calc(100vw - 12px); }
+#ocp-audit-tip .ocp-tip-title { font-weight:700; margin-bottom:6px; color:#00bfff; }
+#ocp-audit-tip .ocp-tip-line { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 6px; padding:2px 0; }
+#ocp-audit-tip .ocp-tip-what { color:#8fb3cc; min-width:110px; }
+#ocp-audit-tip .ocp-tip-val { font-weight:600; }
+#ocp-audit-tip .ocp-tip-arrow { color:#8fb3cc; }
+#ocp-audit-tip .ocp-tip-head { color:#8fb3cc; font-size:10px; text-transform:uppercase; letter-spacing:.08em; margin:6px 0 2px; }
+#ocp-audit-tip .ocp-tip-head:first-child { margin-top:0; }
+#ocp-audit-tip .ocp-tip-rule { padding:1px 0; }
 #dss-ocp-card:not([open]) > summary { border-bottom:0; }
 .ocp-copy { display:flex; gap:6px; align-items:center; flex-wrap:wrap; padding:8px 10px; border:1px solid var(--line); border-radius:6px; background:#0d1a26; }
 `;
@@ -215,6 +231,30 @@ class SettingsUI {
         this.root.addEventListener('click', (ev) => this.onClick(ev));
         this.root.addEventListener('input', (ev) => this.onInput(ev));
         this.root.addEventListener('change', (ev) => this.onChange(ev));
+        // Audit log: hover (desktop) or tap (PDA) a change to see its old and new values
+        this.root.addEventListener('mouseover', (ev) => {
+            if (IS_PDA) return;
+            const row = ev.target.closest && ev.target.closest('[data-audit]');
+            if (row) this.showAuditTip(row);
+        });
+        this.root.addEventListener('mouseout', (ev) => {
+            if (IS_PDA) return;
+            const row = ev.target.closest && ev.target.closest('[data-audit]');
+            if (row && !row.contains(ev.relatedTarget)) this.hideAuditTip();
+        });
+        this.root.addEventListener('focusin', (ev) => {
+            const row = ev.target.closest && ev.target.closest('[data-audit]');
+            if (row && !IS_PDA) this.showAuditTip(row);
+        });
+        this.root.addEventListener('focusout', () => { if (!IS_PDA) this.hideAuditTip(); });
+        document.addEventListener('click', (ev) => {
+            const tip = document.getElementById('ocp-audit-tip');
+            const row = ev.target.closest && ev.target.closest('[data-audit]');
+            if (row && this.root.contains(row)) {
+                if (tip && tip.style.display === 'block' && tip.dataset.row === row.dataset.audit) this.hideAuditTip();
+                else this.showAuditTip(row);
+            } else if (tip && !tip.contains(ev.target)) this.hideAuditTip();
+        });
 
         // tornprobability role weights, shown next to each role.
         this.weights = Weights.cached();
@@ -506,14 +546,18 @@ class SettingsUI {
             this.loadAudit();
             return '<div class="ocp-note">Loading audit log…</div>';
         }
-        const rows = this.auditList.map(a => `
-            <div class="ocp-item" style="justify-content:flex-start">
-                <span><strong>${e(ACTION_LABELS[a.action] || a.action)}</strong>${this.auditSummary(a)}
+        const rows = this.auditList.map((a, i) => {
+            const has = !!this.auditChanges(a);
+            return `
+            <div class="ocp-item${has ? ' ocp-audit-has' : ''}" style="justify-content:flex-start"${has ? ` data-audit="${i}" tabindex="0"` : ''}>
+                <span style="flex:1;min-width:0"><strong>${e(ACTION_LABELS[a.action] || a.action)}</strong>${this.auditSummary(a)}
                     <span class="ocp-note"> · ${e(a.actorName || 'Admin')}, ${e(when(a.at))}</span></span>
-            </div>`).join('');
+                ${has ? '<span class="ocp-audit-i" aria-hidden="true">i</span>' : ''}
+            </div>`;
+        }).join('');
         return `
             <div style="display:flex;flex-direction:column;gap:8px">
-                <div class="ocp-note">Your faction's last 10 changes.</div>
+                <div class="ocp-note">Your faction's last 10 changes. ${IS_PDA ? 'Tap' : 'Hover over'} a change marked <span class="ocp-audit-i">i</span> to see the old and new values.</div>
                 <div class="ocp-box">${rows || '<div class="ocp-item ocp-note">Nothing logged yet.</div>'}</div>
             </div>`;
     }
@@ -525,6 +569,71 @@ class SettingsUI {
         if ((a.action === 'EDITOR_ADD' || a.action === 'EDITOR_REMOVE') && d.playerId) return ' — ' + e(d.playerName || '') + ' [' + e(d.playerId) + ']';
         if (a.action === 'COPY_FROM' && d.sourceFactionId) return ' — from faction ' + e(d.sourceFactionId);
         return '';
+    }
+
+    // Old → new values for one audit entry, as HTML, or '' when the entry has nothing to compare.
+    auditChanges(a) {
+        const d = a.detail || {};
+        const lines = [];
+        const val = v => '<span class="ocp-tip-val">' + e(v) + '</span>';
+        const line = (what, from, to) => lines.push('<div class="ocp-tip-line"><span class="ocp-tip-what">' + e(what) + '</span>'
+            + val(from) + '<span class="ocp-tip-arrow">→</span>' + val(to) + '</div>');
+        if (a.action === 'CRIME_SAVE') {
+            const before = d.before || { blocked: false, roles: {} };
+            const after = d.after || { blocked: false, roles: {} };
+            if (!!before.blocked !== !!after.blocked) line('Blocked', before.blocked ? 'Yes' : 'No', after.blocked ? 'Yes' : 'No');
+            const crime = this.crimes().find(c => c.name === d.crime);
+            const label = id => { const sl = crime && crime.slots.find(x => x.id === id); return sl ? sl.label : id; };
+            const ids = Array.from(new Set(Object.keys(before.roles || {}).concat(Object.keys(after.roles || {}))));
+            if (crime) ids.sort((x, y) => crime.slots.findIndex(sl => sl.id === x) - crime.slots.findIndex(sl => sl.id === y));
+            const role = (set, id) => (set.roles || {})[id] || {};
+            ids.forEach(id => {
+                const b = role(before, id), n = role(after, id);
+                const bm = b.minCpr == null ? 'none' : b.minCpr + '%', nm = n.minCpr == null ? 'none' : n.minCpr + '%';
+                if (bm !== nm) line(label(id) + ' min CPR', bm, nm);
+                const bp = b.paid !== false, np = n.paid !== false;
+                if (bp !== np) line(label(id), bp ? 'Paid' : 'Unpaid', np ? 'Paid' : 'Unpaid');
+            });
+            if (!lines.length) return '<div class="ocp-tip-line">Saved with no changes.</div>';
+        } else if (a.action === 'RULES_SAVE' && Array.isArray(d.after)) {
+            const list = rules => !rules || !rules.length ? '<div class="ocp-tip-rule">None (Torn\'s order)</div>'
+                : rules.map((r, i) => '<div class="ocp-tip-rule">' + (i + 1) + '. ' + e((RULE_INFO[r.type] || { name: r.type }).name
+                    .replace('N hours', ((r.params && r.params.hours) || 24) + ' hours')) + '</div>').join('');
+            lines.push('<div class="ocp-tip-head">Before</div>' + list(d.before) + '<div class="ocp-tip-head">After</div>' + list(d.after));
+        } else if (a.action === 'COPY_FROM' && d.sourceFactionId) {
+            lines.push('<div class="ocp-tip-line">All crime settings replaced with faction ' + e(d.sourceFactionId) + '\'s. Priority rules were not changed.</div>');
+        } else {
+            return '';
+        }
+        return lines.join('');
+    }
+
+    showAuditTip(row) {
+        const a = this.auditList && this.auditList[+row.dataset.audit];
+        if (!a) return;
+        let tip = document.getElementById('ocp-audit-tip');
+        if (!tip) {
+            tip = document.createElement('div');
+            tip.id = 'ocp-audit-tip';
+            tip.className = IS_PDA ? 'pda' : '';
+            document.body.appendChild(tip);
+            const hide = () => this.hideAuditTip();
+            window.addEventListener('scroll', hide, true);
+            window.addEventListener('resize', hide);
+        }
+        tip.innerHTML = '<div class="ocp-tip-title">' + e(ACTION_LABELS[a.action] || a.action) + (a.detail && a.detail.crime ? ' — ' + e(a.detail.crime) : '') + '</div>' + this.auditChanges(a);
+        tip.style.display = 'block';
+        tip.dataset.row = row.dataset.audit;
+        const r = row.getBoundingClientRect(), t = tip.getBoundingClientRect();
+        const left = Math.max(6, Math.min(r.left + 10, window.innerWidth - t.width - 6));
+        const top = r.bottom + 4 + t.height > window.innerHeight - 6 ? Math.max(6, r.top - t.height - 4) : r.bottom + 4;
+        tip.style.left = left + 'px';
+        tip.style.top = top + 'px';
+    }
+
+    hideAuditTip() {
+        const tip = document.getElementById('ocp-audit-tip');
+        if (tip) { tip.style.display = 'none'; delete tip.dataset.row; }
     }
 
     async loadEditors() {
