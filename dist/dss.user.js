@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DSS: Unified Script Manager
 // @namespace    http://tampermonkey.net/
-// @version      0.8.5
+// @version      0.8.6
 // @description  Unified manager for DSS (Dsuttz Scripts) modules
 // @author       Dsuttz [1561637]
 // @match        https://www.torn.com/*
@@ -29,7 +29,7 @@
 
 'use strict';
 // src/core/constants.js
-	var DSS_VERSION = "0.8.5";
+	var DSS_VERSION = "0.8.6";
 	var SETTINGS_KEY = "dss_settings";
 	var MODULES_KEY = "dss_modules";
 	var API_BASE = "https://api.torn.com/v2";
@@ -13004,7 +13004,7 @@ html body .dss-price-stale-banner .dss-psb-close { color:${N.muted}; }
 	});
 
 // src/modules/faction-family-buttons/guide.html?raw
-	var guide_default$8 = "\n        <div class=\"dss-guide-card\">\n            <div class=\"dss-guide-card-header\">Faction Buttons</div>\n            <div class=\"dss-guide-card-body\">\n                <p>On your faction page, a collapsible <strong>Faction Buttons</strong> panel appears above the faction content. Add factions via the search bar, assign them types (Family, Friend, Reviver, Merc), and click the coloured buttons to navigate directly to their pages.</p>\n            </div>\n        </div>\n        <div class=\"dss-guide-card\">\n            <div class=\"dss-guide-card-header\">Editing Factions</div>\n            <div class=\"dss-guide-card-body\">\n                <p>Click the <strong>✎</strong> edit button to open the search bar and edit panel. Search for factions by name, reorder within groups using ▲/▼, change types, toggle visibility, or delete entries. Changes apply instantly.</p>\n            </div>\n        </div>\n        <div class=\"dss-guide-card\">\n            <div class=\"dss-guide-card-header\">Settings</div>\n            <div class=\"dss-guide-card-body\">\n                <p><strong>Per Row</strong> — choose how many buttons per row (2–5). Hidden on mobile where it defaults to 2.</p>\n                <p><strong>All Profiles</strong> — when enabled, shows buttons on all configured faction profile pages, not just family type.</p>\n            </div>\n        </div>\n        <div class=\"dss-guide-card\">\n            <div class=\"dss-guide-card-header\">API Key</div>\n            <div class=\"dss-guide-card-body\">\n                <p>This module uses the API key configured in the DSS Setup page for faction search and faction ID detection.</p>\n            </div>\n        </div>\n    ";
+	var guide_default$8 = "\n        <div class=\"dss-guide-card\">\n            <div class=\"dss-guide-card-header\">Faction Buttons</div>\n            <div class=\"dss-guide-card-body\">\n                <p>On your faction page, a collapsible <strong>Faction Buttons</strong> panel appears above the faction content. Add factions via the search bar, assign them types (Family, Friend, Reviver, Merc), and click the coloured buttons to navigate directly to their pages.</p>\n            </div>\n        </div>\n        <div class=\"dss-guide-card\">\n            <div class=\"dss-guide-card-header\">Editing Factions</div>\n            <div class=\"dss-guide-card-body\">\n                <p>Click the <strong>✎</strong> edit button to open the search bar and edit panel. Search for factions by name, reorder within groups using ▲/▼, change types, toggle visibility, or delete entries. Changes apply instantly.</p>\n            </div>\n        </div>\n        <div class=\"dss-guide-card\">\n            <div class=\"dss-guide-card-header\">Settings</div>\n            <div class=\"dss-guide-card-body\">\n                <p><strong>Per Row</strong> — choose how many buttons per row (2–5). Hidden on mobile where it defaults to 2.</p>\n                <p><strong>All Profiles</strong> — when enabled, shows buttons on all configured faction profile pages, not just family type.</p>\n            </div>\n        </div>\n    ";
 
 // src/modules/faction-family-buttons/index.js
 	registerModule("faction-family-buttons", {
@@ -19736,13 +19736,13 @@ html body .dss-price-stale-banner .dss-psb-close { color:${N.muted}; }
 	});
 
 // src/modules/medx-revive/guide.html?raw
-	var guide_default = "\n        <div class=\"dss-guide-card\">\n            <div class=\"dss-guide-card-header\">What It Does</div>\n            <div class=\"dss-guide-card-body\">\n                <p><strong>Desktop:</strong> while you're in hospital, a red <strong>MEDX REVIVE ME</strong> button appears under your life bar in the sidebar, and a green link is added to the top page links next to NITE, on every page. On a hospitalised player's profile the link reads <strong>MEDX Revive Player</strong> and requests a revive for that player instead.</p>\n                <p><strong>Phone / Torn PDA:</strong> a round red button floats in the bottom-right corner while you're in hospital, or while you're viewing a hospitalised player's profile.</p>\n                <p>One press sends the request. The button turns grey while sending and green for 10 seconds once Med X accepts it, so a double tap can't send twice.</p>\n            </div>\n        </div>\n        <div class=\"dss-guide-card\">\n            <div class=\"dss-guide-card-header\">Layout</div>\n            <div class=\"dss-guide-card-body\">\n                <p>The layout is picked automatically from your device. If it guesses wrong (for example on a tablet or a touchscreen laptop), set it here.</p>\n                <div style=\"display:flex;align-items:center;gap:8px;margin-top:10px;\">\n                    <span style=\"color:#777;font-size:11px;text-transform:uppercase;letter-spacing:0.05em;width:60px;\">Layout</span>\n                    <select id=\"dss-medx-layout\" style=\"padding:6px 8px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);border-radius:4px;color:#ccc;font-size:12px;\">\n                        <option value=\"auto\">Auto</option>\n                        <option value=\"desktop\">Desktop (life bar button)</option>\n                        <option value=\"phone\">Phone (floating button)</option>\n                    </select>\n                </div>\n                <div id=\"dss-medx-layout-status\" style=\"font-size:11px;color:#4caf50;min-height:14px;margin-top:6px;\"></div>\n            </div>\n        </div>\n        <div class=\"dss-guide-card\">\n            <div class=\"dss-guide-card-header\">Payment</div>\n            <div class=\"dss-guide-card-body\">\n                <p>Revives cost <strong>2 Xanax or $1.8m per attempt</strong>, paid to your reviver.</p>\n            </div>\n        </div>\n        <div class=\"dss-guide-card\">\n            <div class=\"dss-guide-card-header\">Third-Party Data Sharing</div>\n            <div class=\"dss-guide-card-body\">\n                <p>Each request sends the API key from your DSS Setup page, your <strong>Torn ID</strong> and <strong>username</strong>, and the ID of the player to revive to <strong>medx.fun</strong>, the Med X revive service. Nothing is sent until you press a Revive button, and nothing is sent at all while this module is disabled.</p>\n            </div>\n        </div>\n    ";
+	var guide_default = "\n        <div class=\"dss-guide-card\">\n            <div class=\"dss-guide-card-header\">What It Does</div>\n            <div class=\"dss-guide-card-body\">\n                <p><strong>Desktop:</strong> while you're in hospital, a red <strong>MEDX REVIVE ME</strong> button appears under your life bar in the sidebar, and a green link is added to the top page links next to NITE, on every page. If you try to attack someone while in hospital, the button also appears under Torn's \"You cannot attack while in hospital\" message. On a hospitalised player's profile the link reads <strong>MEDX Revive Player</strong> and requests a revive for that player instead.</p>\n                <p><strong>Phone / Torn PDA:</strong> a round red button floats in the bottom-right corner while you're in hospital, or while you're viewing a hospitalised player's profile.</p>\n                <p>One press sends the request. The button turns grey while sending and green for 10 seconds once Med X accepts it, so a double tap can't send twice. If Med X turns the request down, its reason is shown.</p>\n                <p><strong>Request status:</strong> once Med X accepts a request, a small box (bottom-right on desktop, above the round button on phone) shows how it's going: waiting, claimed or revived, what you owe, and the last few revive attempts with each reviver's chance. Use <strong>Cancel</strong> (press twice to confirm) to withdraw an open request. Finished requests clear after 10 minutes, or close them with ×. On phone, tap a request to see its details.</p>\n                <p>Based on the <strong>Med X Revive</strong> userscript by <a href=\"https://www.torn.com/profiles.php?XID=3095345\" target=\"_blank\" rel=\"noopener\">Elvay [3095345]</a>. If you have the standalone script installed, disable it so you don't get two sets of buttons.</p>\n            </div>\n        </div>\n        <div class=\"dss-guide-card\">\n            <div class=\"dss-guide-card-header\">Layout</div>\n            <div class=\"dss-guide-card-body\">\n                <p>The layout is picked automatically from your device. If it guesses wrong (for example on a tablet or a touchscreen laptop), set it here.</p>\n                <div style=\"display:flex;align-items:center;gap:8px;margin-top:10px;\">\n                    <span style=\"color:#777;font-size:11px;text-transform:uppercase;letter-spacing:0.05em;width:60px;\">Layout</span>\n                    <select id=\"dss-medx-layout\" style=\"padding:6px 8px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);border-radius:4px;color:#ccc;font-size:12px;\">\n                        <option value=\"auto\">Auto</option>\n                        <option value=\"desktop\">Desktop (life bar button)</option>\n                        <option value=\"phone\">Phone (floating button)</option>\n                    </select>\n                </div>\n                <div id=\"dss-medx-layout-status\" style=\"font-size:11px;color:#4caf50;min-height:14px;margin-top:6px;\"></div>\n            </div>\n        </div>\n        <div class=\"dss-guide-card\">\n            <div class=\"dss-guide-card-header\">Payment</div>\n            <div class=\"dss-guide-card-body\">\n                <p>Paid to your reviver, per attempt:</p>\n                <p><strong>Yourself:</strong> 2 Xanax or $1.8m (full revive)<br><strong>Another player:</strong> 1 Xanax or $1m (partial revive)</p>\n            </div>\n        </div>\n        <div class=\"dss-guide-card\">\n            <div class=\"dss-guide-card-header\">Third-Party Data Sharing</div>\n            <div class=\"dss-guide-card-body\">\n                <p>Each request sends the API key from your DSS Setup page, your <strong>Torn ID</strong> and <strong>username</strong>, and the ID of the player to revive to <strong>medx.fun</strong>, the Med X revive service. Nothing is sent until you press a Revive button, and nothing is sent at all while this module is disabled.</p>\n                <p>While a request is open, the module asks medx.fun every few seconds (every 15 seconds when the Torn tab is in the background) how it's going, and Cancel tells medx.fun to withdraw it. These calls only carry the random request ID Med X gave you, not your API key.</p>\n            </div>\n        </div>\n    ";
 
 // src/modules/medx-revive/index.js
 	registerModule("medx-revive", {
 		name: "Med X Revive",
-		version: "1.3.0",
-		description: "Request a revive from Med X: a MEDX REVIVE ME button under your life bar and in the top page links (desktop) or a floating button (phone) while you are in hospital, plus a revive link on hospitalised players' profiles.",
+		version: "1.4.0",
+		description: "Request a revive from Med X: a MEDX REVIVE ME button under your life bar, in the top page links and on the attack page (desktop) or a floating button (phone) while you are in hospital, plus a revive link on hospitalised players' profiles. A status box follows each request until it is done.",
 		pages: ["https://www.torn.com/"],
 		guide: guide_default,
 		init() {
@@ -19750,7 +19750,9 @@ html body .dss-price-stale-banner .dss-psb-close { color:${N.muted}; }
 			[
 				"medx-btn",
 				"medx-bar-btn",
-				"medx-toast"
+				"medx-attack-btn",
+				"medx-toast",
+				"medx-status"
 			].forEach((id) => document.getElementById(id)?.remove());
 			const API_URL = "https://medx.fun/revive/request/";
 			const LAYOUT_KEY = "dss_medx_layout";
@@ -19821,19 +19823,6 @@ html body .dss-price-stale-banner .dss-psb-close { color:${N.muted}; }
                 #medx-btn.medx-fab[data-state="sent"] { background: #2e7d32; }
                 #medx-btn.medx-fab[data-state="error"] { background: #8e1b1b; }
 
-                #medx-toast {
-                    position: fixed;
-                    left: 16px;
-                    right: 16px;
-                    bottom: calc(${PHONE_BOTTOM_OFFSET_PX + 64}px + env(safe-area-inset-bottom, 0px));
-                    z-index: 100000;
-                    padding: 12px 14px;
-                    border-radius: 8px;
-                    background: rgba(25, 25, 25, .95);
-                    color: #fff;
-                    font: 14px/1.35 Arial, sans-serif;
-                    text-align: center;
-                }
             `);
 			} else {
 				GM_addStyle(`
@@ -19864,6 +19853,36 @@ html body .dss-price-stale-banner .dss-psb-close { color:${N.muted}; }
                 #medx-bar-btn[data-state="sent"] { background: #2e7d32; cursor: default; }
                 #medx-bar-btn[data-state="error"] { background: #8e1b1b; cursor: default; }
 
+                /* Attack page: button under "You cannot attack while in hospital" */
+                #medx-attack-btn {
+                    all: unset;
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                    gap: 6px;
+                    box-sizing: border-box;
+                    height: 28px;
+                    margin-top: 10px;
+                    padding: 0 16px;
+                    border: 1px solid rgba(255, 255, 255, .6);
+                    border-radius: 4px;
+                    background: #c62828;
+                    box-shadow: 0 2px 6px rgba(0, 0, 0, .35);
+                    color: #fff;
+                    font: 700 11px/28px Arial, sans-serif;
+                    letter-spacing: .4px;
+                    white-space: nowrap;
+                    cursor: pointer;
+                    pointer-events: auto;
+                }
+                #medx-attack-btn:hover { background: #e53935; }
+                #medx-attack-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+                #medx-attack-btn svg { width: 13px; height: 13px; flex: none; }
+                #medx-attack-btn .medx-icon { fill: #fff !important; }
+                #medx-attack-btn[data-state="sending"] { background: #616161; cursor: default; }
+                #medx-attack-btn[data-state="sent"] { background: #2e7d32; cursor: default; }
+                #medx-attack-btn[data-state="error"] { background: #8e1b1b; cursor: default; }
+
                 #medx-btn.custom-revive .medx-text { color: ${LINK_GREEN} !important; }
                 #medx-btn.custom-revive .medx-icon { fill: ${LINK_GREEN} !important; }
                 #medx-btn.custom-revive:hover .medx-text { color: ${LINK_GREEN_HOVER} !important; }
@@ -19888,6 +19907,7 @@ html body .dss-price-stale-banner .dss-psb-close { color:${N.muted}; }
 				clearTimeout(toastTimer);
 				const toast = el("div", {
 					id: "medx-toast",
+					className: isPhone ? "" : "medx-toast-desktop",
 					textContent: message
 				});
 				toast.setAttribute("role", "status");
@@ -19898,18 +19918,34 @@ html body .dss-price-stale-banner .dss-psb-close { color:${N.muted}; }
 				if (isPhone) showToast(message);
 			}
 			function getSessionData() {
+				let session = null;
 				const key = Object.keys(sessionStorage).find((k) => /sidebarData\d+/.test(k));
-				if (!key) return null;
-				try {
-					const data = JSON.parse(sessionStorage.getItem(key));
-					return {
-						userID: data.user.userID,
-						userName: data.user.name,
-						hospital: data.statusIcons?.icons?.hospital
-					};
-				} catch (_) {
-					return null;
+				if (key) {
+					try {
+						const data = JSON.parse(sessionStorage.getItem(key));
+						session = {
+							userID: data.user.userID,
+							userName: data.user.name,
+							hospital: data.statusIcons?.icons?.hospital
+						};
+					} catch (_) {
+						session = null;
+					}
 				}
+				if (!session) {
+					try {
+						const user = JSON.parse(document.getElementById("torn-user")?.value || "null");
+						if (user?.id) session = {
+							userID: user.id,
+							userName: user.playername,
+							hospital: null
+						};
+					} catch (_) {
+						session = null;
+					}
+				}
+				if (session && !session.hospital && document.body?.dataset.layout === "hospital") session.hospital = true;
+				return session;
 			}
 			function isProfileInHospital() {
 				const desc = document.querySelector(".main-desc");
@@ -19940,6 +19976,31 @@ html body .dss-price-stale-banner .dss-psb-close { color:${N.muted}; }
 				}
 				return Promise.reject(new Error("No cross-site request method available"));
 			}
+			function httpGet(url) {
+				if (hasGmRequest()) {
+					return new Promise((resolve, reject) => {
+						gmRequest({
+							method: "GET",
+							url,
+							timeout: 15e3,
+							onload: resolve,
+							onerror: reject,
+							ontimeout: () => reject(new Error("timeout"))
+						});
+					});
+				}
+				if (typeof window.flutter_inappwebview !== "undefined") {
+					return window.flutter_inappwebview.callHandler("PDA_httpGet", url, {});
+				}
+				return Promise.reject(new Error("No cross-site request method available"));
+			}
+			function parseJson(text) {
+				try {
+					return JSON.parse(text || "null");
+				} catch (_) {
+					return null;
+				}
+			}
 			async function submitRequest(playerId) {
 				const apiKey = (Storage.getSettings().apiKey || "").trim();
 				const session = getSessionData();
@@ -19964,8 +20025,10 @@ html body .dss-price-stale-banner .dss-psb-close { color:${N.muted}; }
 				try {
 					const res = await httpPost(API_URL + encodeURIComponent(apiKey), JSON.stringify(payload));
 					const status = Number(res?.status) || 0;
+					const data = parseJson(res?.responseText);
 					if (status === 200) {
-						notify("Revive request sent to Med X");
+						if (data && data.token) trackRequest(data.token, data.request);
+						else notify("Revive request sent to Med X");
 						return {
 							ok: true,
 							short: "REQUEST SENT",
@@ -19973,6 +20036,11 @@ html body .dss-price-stale-banner .dss-psb-close { color:${N.muted}; }
 						};
 					}
 					console.warn("[DSS Med X] request failed:", status, res?.responseText);
+					if (data && data.error) {
+						const reason = data.summary ? `${data.error}: ${data.summary}` : String(data.error);
+						const short = status === 401 ? "API KEY REJECTED" : status === 403 ? "BANNED FROM MED X" : status === 400 ? "BAD REQUEST" : `FAILED (${status || "?"})`;
+						return fail(short, reason);
+					}
 					if (status === 400) return fail("BAD REQUEST", "Bad request: missing Torn ID or invalid data");
 					if (status === 401) return fail("API KEY REJECTED", "Med X rejected your API key. Check it on the DSS Setup page.");
 					if (status === 403) return fail("BANNED FROM MED X", "Forbidden: you are banned from the Med X service");
@@ -20145,6 +20213,314 @@ html body .dss-price-stale-banner .dss-psb-close { color:${N.muted}; }
 			function removeReviveButton() {
 				document.getElementById("medx-btn")?.remove();
 			}
+			function findHospitalAttackMessage() {
+				return [...document.querySelectorAll("[class*=\"dialog___\"] [class*=\"title___\"]")].find((title) => /while in hospital/i.test(title.textContent));
+			}
+			function isAttackPage() {
+				return path.includes("page.php") && new URLSearchParams(location.search).get("sid") === "attack";
+			}
+			function showAttackButton(playerId) {
+				const message = findHospitalAttackMessage();
+				let btn = document.getElementById("medx-attack-btn");
+				if (!message) {
+					btn?.remove();
+					return;
+				}
+				if (!btn) {
+					btn = el("button", {
+						id: "medx-attack-btn",
+						type: "button",
+						innerHTML: icon
+					});
+					btn.setAttribute("aria-label", "Request a Med X revive");
+					addSendFlow(btn, playerId, {
+						idle: SELF_LABEL,
+						sending: "SENDING…",
+						sent: "REQUEST SENT",
+						titles: {
+							idle: "Request a Med X revive",
+							sending: "Sending request",
+							sent: "Revive requested"
+						}
+					});
+				}
+				if (message.nextElementSibling !== btn) message.insertAdjacentElement("afterend", btn);
+			}
+			function removeAttackButton() {
+				document.getElementById("medx-attack-btn")?.remove();
+			}
+			const STATUS_KEY = "dss_medx_requests";
+			const STATUS_URL = "https://medx.fun/revive/request";
+			const MAX_SHOWN = 3;
+			const MAX_KEPT = 10;
+			const KEEP_FINISHED_MS = 10 * 60 * 1e3;
+			const POLL_MS = 3e3;
+			const POLL_HIDDEN_MS = 15e3;
+			const expanded = new Set();
+			let showAll = false;
+			let pollTimer = null;
+			function loadRequests() {
+				const list = Storage._get(STATUS_KEY, []);
+				const now = Date.now();
+				return (Array.isArray(list) ? list : []).filter((entry) => entry && entry.token && !(entry.finishedAt && now - entry.finishedAt > KEEP_FINISHED_MS));
+			}
+			function saveRequests(list) {
+				Storage._set(STATUS_KEY, list.slice(0, MAX_KEPT));
+			}
+			function updateEntry(token, view) {
+				const list = loadRequests();
+				const entry = list.find((item) => item.token === token);
+				if (!entry) return;
+				entry.view = view;
+				if (view && view.open === false && !entry.finishedAt) entry.finishedAt = Date.now();
+				saveRequests(list);
+			}
+			function trackRequest(token, view) {
+				const list = loadRequests().filter((entry) => entry.token !== token);
+				list.unshift({
+					token,
+					view: view || null,
+					finishedAt: view && view.open === false ? Date.now() : null
+				});
+				saveRequests(list);
+				renderStatus();
+				pollSoon(POLL_MS);
+			}
+			function dismiss(token) {
+				saveRequests(loadRequests().filter((entry) => entry.token !== token));
+				expanded.delete(token);
+				renderStatus();
+			}
+			async function cancelRequest(token) {
+				try {
+					const res = await httpPost(`${STATUS_URL}/cancel/${encodeURIComponent(token)}`, "{}");
+					const status = Number(res?.status) || 0;
+					const data = parseJson(res?.responseText);
+					if (status === 200 && data) updateEntry(token, data);
+					else if (data && data.request) updateEntry(token, data.request);
+					else showMessage(data && data.error ? String(data.error) : `Could not cancel (status ${status || "unknown"})`);
+				} catch (_) {
+					showMessage("Could not cancel the request (network error)");
+				}
+				renderStatus();
+			}
+			function showMessage(message) {
+				showToast(message);
+			}
+			async function pollRequests() {
+				pollTimer = null;
+				const open = loadRequests().filter((entry) => !entry.finishedAt);
+				for (const entry of open) {
+					try {
+						const res = await httpGet(`${STATUS_URL}/status/${encodeURIComponent(entry.token)}`);
+						const status = Number(res?.status) || 0;
+						if (status === 200) updateEntry(entry.token, parseJson(res.responseText));
+						else if (status === 404) updateEntry(entry.token, {
+							open: false,
+							status: "CLOSED",
+							summary: "Request not found",
+							payment: ""
+						});
+					} catch (_) {}
+				}
+				renderStatus();
+				if (loadRequests().some((entry) => !entry.finishedAt)) pollSoon(document.hidden ? POLL_HIDDEN_MS : POLL_MS);
+			}
+			function pollSoon(delay) {
+				if (pollTimer) clearTimeout(pollTimer);
+				pollTimer = setTimeout(pollRequests, delay);
+			}
+			GM_addStyle(`
+        #medx-toast {
+            position: fixed;
+            left: 16px;
+            right: 16px;
+            bottom: calc(${PHONE_BOTTOM_OFFSET_PX + 64}px + env(safe-area-inset-bottom, 0px));
+            z-index: 100000;
+            padding: 12px 14px;
+            border-radius: 8px;
+            background: rgba(25, 25, 25, .95);
+            color: #fff;
+            font: 14px/1.35 Arial, sans-serif;
+            text-align: center;
+        }
+        #medx-toast.medx-toast-desktop { left: auto; right: 16px; bottom: 16px; max-width: 320px; font-size: 12px; }
+        #medx-status {
+            position: fixed;
+            z-index: 99998;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            box-sizing: border-box;
+            color: #fff;
+            font: 12px/1.35 Arial, sans-serif;
+            text-align: left;
+        }
+        #medx-status.medx-desktop { right: 16px; bottom: 16px; width: 260px; }
+        #medx-status.medx-phone {
+            right: 12px;
+            bottom: calc(${PHONE_BOTTOM_OFFSET_PX + 60}px + env(safe-area-inset-bottom, 0px));
+            max-width: min(78vw, 300px);
+            align-items: flex-end;
+        }
+        #medx-status .medx-entry {
+            box-sizing: border-box;
+            max-width: 100%;
+            padding: 5px 8px;
+            border-left: 3px solid #5865f2;
+            border-radius: 6px;
+            background: rgba(25, 25, 25, .94);
+            box-shadow: 0 2px 6px rgba(0, 0, 0, .4);
+        }
+        #medx-status.medx-desktop .medx-entry { width: 100%; }
+        #medx-status .medx-claimed { border-left-color: #fbc02d; }
+        #medx-status .medx-revived { border-left-color: #43a047; }
+        #medx-status .medx-cancelled, #medx-status .medx-closed { border-left-color: #757575; }
+        #medx-status .medx-head { display: flex; align-items: center; gap: 4px; min-width: 0; white-space: nowrap; }
+        #medx-status.medx-phone .medx-head { cursor: pointer; }
+        #medx-status .medx-stext { overflow: hidden; text-overflow: ellipsis; }
+        #medx-status .medx-who { overflow: hidden; color: #aaa; text-overflow: ellipsis; }
+        #medx-status .medx-x {
+            all: unset;
+            flex: none;
+            margin-left: auto;
+            padding: 0 2px 0 6px;
+            color: #aaa;
+            font: 700 14px/1 Arial, sans-serif;
+            cursor: pointer;
+        }
+        #medx-status .medx-details { margin-top: 3px; color: #ddd; white-space: normal; }
+        #medx-status .medx-details div { overflow: hidden; text-overflow: ellipsis; }
+        #medx-status .medx-details a { color: #8ab4f8; text-decoration: none; }
+        #medx-status .medx-actions { display: flex; justify-content: flex-end; margin-top: 4px; }
+        #medx-status .medx-cancel {
+            all: unset;
+            padding: 2px 8px;
+            border-radius: 4px;
+            background: #c62828;
+            color: #fff;
+            font: 700 11px/16px Arial, sans-serif;
+            cursor: pointer;
+        }
+        #medx-status .medx-more { all: unset; color: #aaa; font-size: 11px; cursor: pointer; }
+    `);
+			function timeText(epochSecond) {
+				const date = new Date(epochSecond * 1e3);
+				return `${String(date.getUTCHours()).padStart(2, "0")}:${String(date.getUTCMinutes()).padStart(2, "0")}`;
+			}
+			function profileLink(name, id) {
+				if (!id) return document.createTextNode(name || "?");
+				return el("a", {
+					href: `https://www.torn.com/profiles.php?XID=${encodeURIComponent(id)}`,
+					textContent: name || String(id)
+				});
+			}
+			function renderEntry(entry) {
+				const view = entry.view || {};
+				const open = !entry.finishedAt;
+				const state = String(view.status || "OPEN").toLowerCase().replace(/[^a-z]/g, "");
+				const row = el("div", { className: `medx-entry medx-${state}` });
+				const head = el("div", { className: "medx-head" }, [el("span", {
+					className: "medx-stext",
+					textContent: view.summary || "⏳ Waiting for a reviver"
+				}), el("span", {
+					className: "medx-who",
+					textContent: view.targetName ? `\u00B7 ${view.targetName}` : ""
+				})]);
+				if (!open) {
+					const close = el("button", {
+						type: "button",
+						className: "medx-x",
+						textContent: "×"
+					});
+					close.setAttribute("aria-label", "Remove");
+					close.addEventListener("click", (e) => {
+						e.stopPropagation();
+						dismiss(entry.token);
+					});
+					head.append(close);
+				}
+				row.append(head);
+				if (isPhone) {
+					head.addEventListener("click", () => {
+						if (expanded.has(entry.token)) expanded.delete(entry.token);
+						else expanded.add(entry.token);
+						renderStatus();
+					});
+					if (!expanded.has(entry.token)) return row;
+				}
+				const details = el("div", { className: "medx-details" });
+				if (view.payment) details.append(el("div", { textContent: `\uD83D\uDCB0 ${view.payment}` }));
+				(view.attempts || []).slice(-3).forEach((attempt) => {
+					details.append(el("div", {}, [
+						document.createTextNode(`${attempt.success ? "✅" : "❌"} ${timeText(attempt.timestamp)} `),
+						profileLink(attempt.reviverName, attempt.reviverId),
+						document.createTextNode(attempt.chance != null ? ` \u00B7 ${attempt.chance} %` : "")
+					]));
+				});
+				if (details.childElementCount) row.append(details);
+				if (view.canCancel) {
+					const cancel = el("button", {
+						type: "button",
+						className: "medx-cancel",
+						textContent: "Cancel"
+					});
+					let armed = false;
+					cancel.addEventListener("click", (e) => {
+						e.stopPropagation();
+						if (!armed) {
+							armed = true;
+							cancel.textContent = "Sure?";
+							setTimeout(() => {
+								armed = false;
+								cancel.textContent = "Cancel";
+							}, 4e3);
+							return;
+						}
+						cancel.textContent = "…";
+						cancelRequest(entry.token);
+					});
+					row.append(el("div", { className: "medx-actions" }, [cancel]));
+				}
+				return row;
+			}
+			function renderStatus() {
+				if (!document.body) return;
+				const list = loadRequests();
+				let box = document.getElementById("medx-status");
+				if (!list.length) {
+					box?.remove();
+					return;
+				}
+				if (!box) {
+					box = el("div", { id: "medx-status" });
+					box.setAttribute("role", "status");
+					document.body.append(box);
+				}
+				box.className = isPhone ? "medx-phone" : "medx-desktop";
+				const shown = showAll ? list : list.slice(0, MAX_SHOWN);
+				const rows = shown.map(renderEntry);
+				if (list.length > shown.length) {
+					const more = el("button", {
+						type: "button",
+						className: "medx-more",
+						textContent: `+${list.length - shown.length} more`
+					});
+					more.addEventListener("click", () => {
+						showAll = true;
+						renderStatus();
+					});
+					rows.push(more);
+				}
+				box.replaceChildren(...rows);
+			}
+			renderStatus();
+			if (loadRequests().some((entry) => !entry.finishedAt)) pollSoon(500);
+			const onVisible = () => {
+				if (!document.hidden && loadRequests().some((entry) => !entry.finishedAt)) pollSoon(0);
+			};
+			document.addEventListener("visibilitychange", onVisible);
+			const statusTimer = setInterval(renderStatus, 6e4);
 			function tick() {
 				if (!document.body) return;
 				const session = getSessionData();
@@ -20154,6 +20530,10 @@ html body .dss-price-stale-banner .dss-psb-close { color:${N.muted}; }
 				}
 				if (session?.hospital) showLifeBarButton(session.userID);
 				else removeLifeBarButton();
+				if (isAttackPage()) {
+					if (session?.hospital) showAttackButton(session.userID);
+					else removeAttackButton();
+				}
 				const target = getPhoneTarget(session);
 				if (target) {
 					showReviveButton(target, String(target) === String(session?.userID) ? SELF_LABEL : OTHER_LABEL);
@@ -20161,7 +20541,11 @@ html body .dss-price-stale-banner .dss-psb-close { color:${N.muted}; }
 				} else removeReviveButton();
 			}
 			const timer = setInterval(tick, 300);
-			window.addEventListener("beforeunload", () => clearInterval(timer));
+			window.addEventListener("beforeunload", () => {
+				clearInterval(timer);
+				clearInterval(statusTimer);
+				if (pollTimer) clearTimeout(pollTimer);
+			});
 		}
 	});
 

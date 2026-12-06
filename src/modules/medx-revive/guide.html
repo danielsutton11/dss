@@ -2,9 +2,11 @@
         <div class="dss-guide-card">
             <div class="dss-guide-card-header">What It Does</div>
             <div class="dss-guide-card-body">
-                <p><strong>Desktop:</strong> while you're in hospital, a red <strong>MEDX REVIVE ME</strong> button appears under your life bar in the sidebar, and a green link is added to the top page links next to NITE, on every page. On a hospitalised player's profile the link reads <strong>MEDX Revive Player</strong> and requests a revive for that player instead.</p>
+                <p><strong>Desktop:</strong> while you're in hospital, a red <strong>MEDX REVIVE ME</strong> button appears under your life bar in the sidebar, and a green link is added to the top page links next to NITE, on every page. If you try to attack someone while in hospital, the button also appears under Torn's "You cannot attack while in hospital" message. On a hospitalised player's profile the link reads <strong>MEDX Revive Player</strong> and requests a revive for that player instead.</p>
                 <p><strong>Phone / Torn PDA:</strong> a round red button floats in the bottom-right corner while you're in hospital, or while you're viewing a hospitalised player's profile.</p>
-                <p>One press sends the request. The button turns grey while sending and green for 10 seconds once Med X accepts it, so a double tap can't send twice.</p>
+                <p>One press sends the request. The button turns grey while sending and green for 10 seconds once Med X accepts it, so a double tap can't send twice. If Med X turns the request down, its reason is shown.</p>
+                <p><strong>Request status:</strong> once Med X accepts a request, a small box (bottom-right on desktop, above the round button on phone) shows how it's going: waiting, claimed or revived, what you owe, and the last few revive attempts with each reviver's chance. Use <strong>Cancel</strong> (press twice to confirm) to withdraw an open request. Finished requests clear after 10 minutes, or close them with ×. On phone, tap a request to see its details.</p>
+                <p>Based on the <strong>Med X Revive</strong> userscript by <a href="https://www.torn.com/profiles.php?XID=3095345" target="_blank" rel="noopener">Elvay [3095345]</a>. If you have the standalone script installed, disable it so you don't get two sets of buttons.</p>
             </div>
         </div>
         <div class="dss-guide-card">
@@ -25,13 +27,15 @@
         <div class="dss-guide-card">
             <div class="dss-guide-card-header">Payment</div>
             <div class="dss-guide-card-body">
-                <p>Revives cost <strong>2 Xanax or $1.8m per attempt</strong>, paid to your reviver.</p>
+                <p>Paid to your reviver, per attempt:</p>
+                <p><strong>Yourself:</strong> 2 Xanax or $1.8m (full revive)<br><strong>Another player:</strong> 1 Xanax or $1m (partial revive)</p>
             </div>
         </div>
         <div class="dss-guide-card">
             <div class="dss-guide-card-header">Third-Party Data Sharing</div>
             <div class="dss-guide-card-body">
                 <p>Each request sends the API key from your DSS Setup page, your <strong>Torn ID</strong> and <strong>username</strong>, and the ID of the player to revive to <strong>medx.fun</strong>, the Med X revive service. Nothing is sent until you press a Revive button, and nothing is sent at all while this module is disabled.</p>
+                <p>While a request is open, the module asks medx.fun every few seconds (every 15 seconds when the Torn tab is in the background) how it's going, and Cancel tells medx.fun to withdraw it. These calls only carry the random request ID Med X gave you, not your API key.</p>
             </div>
         </div>
     
