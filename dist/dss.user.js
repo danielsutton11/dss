@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DSS: Unified Script Manager
 // @namespace    http://tampermonkey.net/
-// @version      0.8.8
+// @version      0.8.9
 // @description  Unified manager for DSS (Dsuttz Scripts) modules
 // @author       Dsuttz [1561637]
 // @match        https://www.torn.com/*
@@ -31,7 +31,7 @@
 
 'use strict';
 // src/core/constants.js
-	var DSS_VERSION = "0.8.8";
+	var DSS_VERSION = "0.8.9";
 	var SETTINGS_KEY = "dss_settings";
 	var MODULES_KEY = "dss_modules";
 	var API_BASE = "https://api.torn.com/v2";
@@ -8012,7 +8012,7 @@ html body .dss-price-stale-banner .dss-psb-close { color:${N.muted}; }
 						setInterval(() => {
 							if (tab.state && tab.until) render();
 						}, 1e3);
-						const BS_CACHE_KEY = "dss_ae_bs_cache_v2";
+						const BS_CACHE_KEY = "dss_ae_bs_cache_v3";
 						const BS_TTL = 5 * 864e5, BS_MISS_TTL = 12 * 36e5;
 						const BSP_URL = "https://www.lol-manager.com/api/battlestats";
 						const BSP_VERSION = "9.4.7";
@@ -8049,6 +8049,11 @@ html body .dss-price-stale-banner .dss-psb-close { color:${N.muted}; }
 									try {
 										body = JSON.parse(r.responseText);
 									} catch (e) {}
+									if (typeof body === "string") {
+										try {
+											body = JSON.parse(body);
+										} catch (e) {}
+									}
 									resolve({
 										ok: body !== null,
 										status: r.status,

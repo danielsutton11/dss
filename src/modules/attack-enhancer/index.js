@@ -1305,8 +1305,8 @@ if (isAttackPage) {
             setInterval(() => { if (tab.state && tab.until) render(); }, 1000);
 
             // ── Battle stat estimate (BSP, then FFScouter), cached 5 days ──
-            // v2: v1 could cache a miss after a failed request; drop those.
-            const BS_CACHE_KEY = 'dss_ae_bs_cache_v2';
+            // v3: earlier versions could cache a miss wrongly (failed request, unparsed BSP reply); drop those.
+            const BS_CACHE_KEY = 'dss_ae_bs_cache_v3';
             const BS_TTL = 5 * 86400000, BS_MISS_TTL = 12 * 3600000;
             const BSP_URL = 'https://www.lol-manager.com/api/battlestats';
             const BSP_VERSION = '9.4.7';
@@ -1330,6 +1330,8 @@ if (isAttackPage) {
                     onload: (r) => {
                         let body = null;
                         try { body = JSON.parse(r.responseText); } catch (e) { /* not JSON */ }
+                        // BSP sends its JSON wrapped in a string, so it needs a second parse.
+                        if (typeof body === 'string') { try { body = JSON.parse(body); } catch (e) { /* leave as text */ } }
                         resolve({ ok: body !== null, status: r.status, body, text: body === null ? String(r.responseText || '').slice(0, 200) : '' });
                     },
                     onerror: (e) => resolve({ ok: false, status: 0, body: null, text: 'request error ' + (e && (e.error || e.message) || '') }),
