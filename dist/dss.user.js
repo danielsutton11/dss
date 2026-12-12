@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DSS: Unified Script Manager
 // @namespace    http://tampermonkey.net/
-// @version      0.8.10
+// @version      0.8.11
 // @description  Unified manager for DSS (Dsuttz Scripts) modules
 // @author       Dsuttz [1561637]
 // @match        https://www.torn.com/*
@@ -31,7 +31,7 @@
 
 'use strict';
 // src/core/constants.js
-	var DSS_VERSION = "0.8.10";
+	var DSS_VERSION = "0.8.11";
 	var SETTINGS_KEY = "dss_settings";
 	var MODULES_KEY = "dss_modules";
 	var API_BASE = "https://api.torn.com/v2";
@@ -6794,12 +6794,12 @@ html body .dss-price-stale-banner .dss-psb-close { color:${N.muted}; }
 	}
 
 // src/modules/attack-enhancer/guide.html?raw
-	var guide_default$15 = "\n    <div class=\"dss-guide-card\">\n        <div class=\"dss-guide-card-header\">War Page - Online Visibility</div>\n        <div class=\"dss-guide-card-body\">\n            <p>On faction war pages, a collapsible <strong>Online Status</strong> bar appears showing online/idle/offline counts for both sides. Click <strong>Sort</strong> to reorder members by online status.</p>\n            <p>Configure the <strong>Mobilisation Alert</strong> to get a warning when enemy online % exceeds your threshold.</p>\n        </div>\n    </div>\n    <div class=\"dss-guide-card\">\n        <div class=\"dss-guide-card-header\">Attack Page - Button Positioning</div>\n        <div class=\"dss-guide-card-body\">\n            <p>Toggle <strong>Fight</strong> on/off to reposition attack buttons over your chosen weapon slot (Primary/Secondary/Melee). Select a <strong>Type</strong> to show only that button (Leave/Mug/Hosp/Arrest) or All.</p>\n        </div>\n    </div>\n    <div class=\"dss-guide-card\">\n        <div class=\"dss-guide-card-header\">Attack Page - Tab Title</div>\n        <div class=\"dss-guide-card-body\">\n            <p>The browser tab shows the target's <strong>name</strong>, their <strong>battle stat estimate</strong> and their <strong>status</strong>, e.g. <strong>&#x1F3E5; 4:12 Crystal_Castles [1.2b]</strong>. The tab icon gets a matching coloured dot.</p>\n            <p>&#x1F7E2; green = okay &middot; &#x1F3E5; red = hospital (with countdown) &middot; &#x26D3;&#xFE0F; amber = jail (with countdown) &middot; &#x2708;&#xFE0F; blue = travelling &middot; &#x1F30D; blue = abroad. Status is checked every minute, every 15 seconds in the last 2 minutes of a timer, and when you switch to the tab, so early revives, busts and re-hospitalisations show up in background tabs too.</p>\n            <p>Stats come from <strong>BSP</strong> (needs an active BSP subscription on your DSS key), falling back to <strong>FFScouter</strong> (needs your key registered on ffscouter.com), and are cached for 5 days. <strong>[?]</strong> means neither had an estimate.</p>\n        </div>\n    </div>\n    <div class=\"dss-guide-card\">\n        <div class=\"dss-guide-card-header\">Attack Page - Execute Alert</div>\n        <div class=\"dss-guide-card-body\">\n            <p>Toggle <strong>Execute</strong> on and set a <strong>%</strong> threshold. When the target's health drops below that percentage, the Secondary weapon slot highlights red as a visual cue to finish the fight.</p>\n        </div>\n    </div>\n    <div class=\"dss-guide-card\">\n        <div class=\"dss-guide-card-header\">Mobile HUD</div>\n        <div class=\"dss-guide-card-body\">\n            <p>On mobile attack pages, an extra HUD row shows the number of <strong>Attackers</strong> in the loader, the enemy's <strong>Loadout</strong> with weapon bonuses highlighted (Parry and Bloodlust flagged as dangers), and active <strong>Effects</strong> on you.</p>\n            <p>Vision effects like <strong>Smoked</strong> and <strong>Blinded</strong> are highlighted in red. DOT effects like <strong>Bleeding</strong> and <strong>Burning</strong> appear in orange.</p>\n        </div>\n    </div>\n    <div class=\"dss-guide-card\">\n            <div class=\"dss-guide-card-header\">Attack Page - Hospital Timer</div>\n            <div class=\"dss-guide-card-body\">\n            <p>When your target is in hospital, a <strong>countdown timer</strong> appears in the attack page header showing their remaining hospital time. A <strong>Reload</strong> button appears alongside it.</p>\n                  <p>At <strong>10 seconds</strong> remaining, the timer flashes green. If the target leaves hospital early, the timer changes to <strong>Target out of Hospital!</strong></p>\n              </div>\n          </div>\n          <div class=\"dss-guide-card\">\n              <div class=\"dss-guide-card-header\">Profile Page - Attack Button Override</div>\n              <div class=\"dss-guide-card-body\">\n                  <p>When viewing the profile of a player who is in hospital, the greyed-out <strong>Attack</strong> button is re-enabled with a blue glow (hover tooltip: <strong>\"Bypass — Click to Attack\"</strong>) so you can click through to the attack page anyway.</p>\n              </div>\n          </div>\n       <div class=\"dss-guide-card\">\n        <div class=\"dss-guide-card-header\">War Page - Hospital Timers</div>\n        <div class=\"dss-guide-card-body\">\n            <p>On faction war pages, <strong>Hospital</strong> in the status column is replaced with a live countdown (red, turning <strong>green</strong> in the last 5 minutes). Revives and status changes are picked up automatically.</p>\n            <p>Uses two or three API calls per refresh (not one per player), only while the tab is focused and someone is in hospital. <strong>Sort</strong> still works and orders hospitalised players by who gets out first.</p>\n        </div>\n    </div>\n        <div class=\"dss-guide-card\">\n        <div class=\"dss-guide-card-header\">War Page - Hospital Timers</div>\n        <div class=\"dss-guide-card-body\">\n            <p>On faction war pages, <strong>Hospital</strong> in the status column is replaced with a live countdown (red, turning <strong>green</strong> in the last 5 minutes). Revives and status changes are picked up automatically.</p>\n            <p>Uses two or three API calls per refresh (not one per player), only while the tab is focused and someone is in hospital. <strong>Sort</strong> still works and orders hospitalised players by who gets out first.</p>\n            <label style=\"display:flex;align-items:center;gap:8px;cursor:pointer;margin-top:10px;\">\n                <input type=\"checkbox\" id=\"dss-ae-hosp-timers\">\n                <span>Enable hospital timers <span style=\"color:#777;\">(turn off if you use CAT)</span></span>\n            </label>\n            <div id=\"dss-ae-hosp-timers-status\" style=\"font-size:11px;color:#4caf50;min-height:14px;margin-top:4px;\"></div>\n        </div>\n    </div>\n\n\n    ";
+	var guide_default$15 = "\n    <div class=\"dss-guide-card\">\n        <div class=\"dss-guide-card-header\">War Page - Online Visibility</div>\n        <div class=\"dss-guide-card-body\">\n            <p>On faction war pages, a collapsible <strong>Online Status</strong> bar appears showing online/idle/offline counts for both sides. Click <strong>Sort</strong> to reorder members by online status.</p>\n            <p>Configure the <strong>Mobilisation Alert</strong> to get a warning when enemy online % exceeds your threshold.</p>\n        </div>\n    </div>\n    <div class=\"dss-guide-card\">\n        <div class=\"dss-guide-card-header\">Attack Page - Button Positioning</div>\n        <div class=\"dss-guide-card-body\">\n            <p>Toggle <strong>Fight</strong> on/off to reposition attack buttons over your chosen weapon slot (Primary/Secondary/Melee). Select a <strong>Type</strong> to show only that button (Leave/Mug/Hosp/Arrest) or All.</p>\n        </div>\n    </div>\n    <div class=\"dss-guide-card\">\n        <div class=\"dss-guide-card-header\">Attack Page - Tab Title</div>\n        <div class=\"dss-guide-card-body\">\n            <p>The browser tab shows the target's <strong>name</strong>, their <strong>battle stat estimate</strong> and their <strong>status</strong>, e.g. <strong>&#x1F3E5; 4:12 Crystal_Castles [1.2b]</strong>. The tab icon gets a matching coloured dot.</p>\n            <p>&#x1F7E2; green = okay &middot; &#x1F3E5; red = hospital (with countdown) &middot; &#x26D3;&#xFE0F; amber = jail (with countdown) &middot; &#x2708;&#xFE0F; blue = travelling &middot; &#x1F30D; blue = abroad. Status is checked every minute, every 15 seconds in the last 2 minutes of a timer, and when you switch to the tab, so early revives, busts and re-hospitalisations show up in background tabs too.</p>\n            <p>Stats come from <strong>BSP</strong> (needs an active BSP subscription on your DSS key), falling back to <strong>FFScouter</strong> (needs your key registered on ffscouter.com), and are cached for 5 days. <strong>[?]</strong> means neither had an estimate.</p>\n            <p>In <strong>Torn PDA</strong>, where the tab title isn't visible, the same status and estimate show on the right of the <strong>User Information</strong> header on profile pages.</p>\n        </div>\n    </div>\n    <div class=\"dss-guide-card\">\n        <div class=\"dss-guide-card-header\">Attack Page - Execute Alert</div>\n        <div class=\"dss-guide-card-body\">\n            <p>Toggle <strong>Execute</strong> on and set a <strong>%</strong> threshold. When the target's health drops below that percentage, the Secondary weapon slot highlights red as a visual cue to finish the fight.</p>\n        </div>\n    </div>\n    <div class=\"dss-guide-card\">\n        <div class=\"dss-guide-card-header\">Mobile HUD</div>\n        <div class=\"dss-guide-card-body\">\n            <p>On mobile attack pages, an extra HUD row shows the number of <strong>Attackers</strong> in the loader, the enemy's <strong>Loadout</strong> with weapon bonuses highlighted (Parry and Bloodlust flagged as dangers), and active <strong>Effects</strong> on you.</p>\n            <p>Vision effects like <strong>Smoked</strong> and <strong>Blinded</strong> are highlighted in red. DOT effects like <strong>Bleeding</strong> and <strong>Burning</strong> appear in orange.</p>\n        </div>\n    </div>\n    <div class=\"dss-guide-card\">\n            <div class=\"dss-guide-card-header\">Attack Page - Hospital Timer</div>\n            <div class=\"dss-guide-card-body\">\n            <p>When your target is in hospital, a <strong>countdown timer</strong> appears in the attack page header showing their remaining hospital time. A <strong>Reload</strong> button appears alongside it.</p>\n                  <p>At <strong>10 seconds</strong> remaining, the timer flashes green. If the target leaves hospital early, the timer changes to <strong>Target out of Hospital!</strong></p>\n              </div>\n          </div>\n          <div class=\"dss-guide-card\">\n              <div class=\"dss-guide-card-header\">Profile Page - Attack Button Override</div>\n              <div class=\"dss-guide-card-body\">\n                  <p>When viewing the profile of a player who is in hospital, the greyed-out <strong>Attack</strong> button is re-enabled with a blue glow (hover tooltip: <strong>\"Bypass — Click to Attack\"</strong>) so you can click through to the attack page anyway.</p>\n              </div>\n          </div>\n       <div class=\"dss-guide-card\">\n        <div class=\"dss-guide-card-header\">War Page - Hospital Timers</div>\n        <div class=\"dss-guide-card-body\">\n            <p>On faction war pages, <strong>Hospital</strong> in the status column is replaced with a live countdown (red, turning <strong>green</strong> in the last 5 minutes). Revives and status changes are picked up automatically.</p>\n            <p>Uses two or three API calls per refresh (not one per player), only while the tab is focused and someone is in hospital. <strong>Sort</strong> still works and orders hospitalised players by who gets out first.</p>\n        </div>\n    </div>\n        <div class=\"dss-guide-card\">\n        <div class=\"dss-guide-card-header\">War Page - Hospital Timers</div>\n        <div class=\"dss-guide-card-body\">\n            <p>On faction war pages, <strong>Hospital</strong> in the status column is replaced with a live countdown (red, turning <strong>green</strong> in the last 5 minutes). Revives and status changes are picked up automatically.</p>\n            <p>Uses two or three API calls per refresh (not one per player), only while the tab is focused and someone is in hospital. <strong>Sort</strong> still works and orders hospitalised players by who gets out first.</p>\n            <label style=\"display:flex;align-items:center;gap:8px;cursor:pointer;margin-top:10px;\">\n                <input type=\"checkbox\" id=\"dss-ae-hosp-timers\">\n                <span>Enable hospital timers <span style=\"color:#777;\">(turn off if you use CAT)</span></span>\n            </label>\n            <div id=\"dss-ae-hosp-timers-status\" style=\"font-size:11px;color:#4caf50;min-height:14px;margin-top:4px;\"></div>\n        </div>\n    </div>\n\n\n    ";
 
 // src/modules/attack-enhancer/index.js
 	registerModule("attack-enhancer", {
 		name: "Attack Enhancer",
-		version: "1.3",
+		version: "1.4",
 		description: "Attack page enhancer: Custom button positioning, execute % alert, mobile HUD (temp effects, attackers), current hospital time. Profile Page: Allows clicking attack when in hospital. Faction War page: Adds online status overview.",
 		pages: [
 			"/loader.php",
@@ -7819,6 +7819,203 @@ html body .dss-price-stale-banner .dss-psb-close { color:${N.muted}; }
 			if (!isAttackPage && !url.includes("profiles.php")) return;
 			const params = new URLSearchParams(window.location.search);
 			const userID = params.get("user2ID");
+			const STATUS_MARKS = {
+				Okay: [
+					"🟢",
+					"#22c55e",
+					false
+				],
+				Hospital: [
+					"🏥",
+					"#ef4444",
+					true
+				],
+				Jail: [
+					"⛓️",
+					"#f59e0b",
+					true
+				],
+				Federal: [
+					"⛓️",
+					"#f59e0b",
+					false
+				],
+				Traveling: [
+					"✈️",
+					"#3b82f6",
+					true
+				],
+				Abroad: [
+					"🌍",
+					"#3b82f6",
+					false
+				]
+			};
+			const GREY_DOT = "#9ca3af";
+			const fmtLeft = (sec) => {
+				const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), x = sec % 60;
+				return h ? `${h}:${String(m).padStart(2, "0")}:${String(x).padStart(2, "0")}` : `${m}:${String(x).padStart(2, "0")}`;
+			};
+			const fmtBS = (n) => {
+				if (!(n > 0)) return "?";
+				const u = [
+					[0xe8d4a51000, "t"],
+					[1e9, "b"],
+					[1e6, "m"],
+					[1e3, "k"]
+				].find(([v]) => n >= v);
+				if (!u) return String(Math.round(n));
+				const v = n / u[0];
+				return String(Number(v.toFixed(v >= 100 ? 0 : v >= 10 ? 1 : 2))) + u[1];
+			};
+			const targetTimeLeft = (tab) => Math.max(0, tab.until - Math.floor(Date.now() / 1e3));
+			const targetEffectiveState = (tab) => {
+				const mark = STATUS_MARKS[tab.state];
+				if (mark && mark[2] && tab.until && targetTimeLeft(tab) === 0 && tab.state !== "Traveling") return "Okay";
+				return tab.state;
+			};
+			/** Fills tab.{state, until, name, bs} for targetId and calls onChange on every update. */
+			function watchTarget(targetId, tab, onChange) {
+				let lastStatusFetch = 0;
+				const fetchStatus = async () => {
+					const key = Storage.getSettings().apiKey;
+					if (!key) return;
+					lastStatusFetch = Date.now();
+					try {
+						const res = await fetch(`${API_BASE}/user?id=${targetId}&timestamp=${Math.floor(Date.now() / 1e3)}`, { headers: tornAuth(key) });
+						if (!res.ok) return;
+						const data = await res.json();
+						const status = data?.profile?.status;
+						if (!status || data?.error) return;
+						tab.state = status.state || null;
+						tab.until = Number(status.until) || 0;
+						if (!tab.name && data?.profile?.name) tab.name = data.profile.name;
+						onChange();
+					} catch (e) {}
+				};
+				const POLL_SLOW = 6e4, POLL_FAST = 15e3, FAST_WINDOW = 120;
+				let pollTimer = null;
+				const scheduleStatus = () => {
+					if (pollTimer) clearTimeout(pollTimer);
+					let wait = POLL_SLOW;
+					const mark = STATUS_MARKS[tab.state];
+					if (mark && mark[2] && tab.until) {
+						const left = targetTimeLeft(tab);
+						if (left <= FAST_WINDOW) wait = POLL_FAST;
+						else wait = Math.min(POLL_SLOW, (left - FAST_WINDOW) * 1e3 + 1e3);
+						if (left > 0 && left * 1e3 + 1500 < wait) wait = left * 1e3 + 1500;
+					}
+					pollTimer = setTimeout(async () => {
+						await fetchStatus();
+						scheduleStatus();
+					}, wait);
+				};
+				fetchStatus().then(scheduleStatus);
+				window.addEventListener("focus", () => {
+					if (Date.now() - lastStatusFetch > 1e4) fetchStatus().then(scheduleStatus);
+				});
+				setInterval(() => {
+					if (tab.state && tab.until) onChange();
+				}, 1e3);
+				const BS_CACHE_KEY = "dss_ae_bs_cache_v3";
+				const BS_TTL = 5 * 864e5, BS_MISS_TTL = 12 * 36e5;
+				const BSP_URL = "https://www.lol-manager.com/api/battlestats";
+				const BSP_VERSION = "9.4.7";
+				const FFS_URL = "https://ffscouter.com/api/v1/get-stats";
+				const bsLog = (...a) => console.log("[DSS AE stats]", ...a);
+				const readBsCache = () => {
+					try {
+						return GM_getValue(BS_CACHE_KEY, {}) || {};
+					} catch (e) {
+						return {};
+					}
+				};
+				const writeBsCache = (val) => {
+					try {
+						const c = readBsCache(), now = Date.now();
+						Object.keys(c).forEach((k) => {
+							if (now - c[k].at > BS_TTL) delete c[k];
+						});
+						c[targetId] = {
+							v: val,
+							at: now
+						};
+						GM_setValue(BS_CACHE_KEY, c);
+					} catch (e) {}
+				};
+				const getJson = (url) => new Promise((resolve) => {
+					gmRequest({
+						method: "GET",
+						url,
+						timeout: 15e3,
+						headers: { "Accept": "application/json" },
+						onload: (r) => {
+							let body = null;
+							try {
+								body = JSON.parse(r.responseText);
+							} catch (e) {}
+							if (typeof body === "string") {
+								try {
+									body = JSON.parse(body);
+								} catch (e) {}
+							}
+							resolve({
+								ok: body !== null,
+								status: r.status,
+								body,
+								text: body === null ? String(r.responseText || "").slice(0, 200) : ""
+							});
+						},
+						onerror: (e) => resolve({
+							ok: false,
+							status: 0,
+							body: null,
+							text: "request error " + (e && (e.error || e.message) || "")
+						}),
+						ontimeout: () => resolve({
+							ok: false,
+							status: 0,
+							body: null,
+							text: "timeout"
+						})
+					});
+				});
+				const fetchBS = async () => {
+					const hit = readBsCache()[targetId];
+					if (hit && Date.now() - hit.at < (hit.v > 0 ? BS_TTL : BS_MISS_TTL)) {
+						tab.bs = hit.v || 0;
+						onChange();
+						return;
+					}
+					const key = Storage.getSettings().apiKey;
+					if (!key) {
+						bsLog("no DSS API key set");
+						return;
+					}
+					let est = 0, answered = 0;
+					const bsp = await getJson(`${BSP_URL}/${encodeURIComponent(key)}/${targetId}/${BSP_VERSION}`);
+					bsLog("BSP", bsp.status, bsp.body || bsp.text);
+					if (bsp.ok) {
+						answered++;
+						const b = bsp.body;
+						if (b && b.Result !== 0 && b.Result !== 4 && Number(b.TBS) > 0) est = Number(b.TBS);
+					}
+					if (!est) {
+						const ffs = await getJson(`${FFS_URL}?key=${encodeURIComponent(key)}&targets=${targetId}`);
+						bsLog("FFScouter", ffs.status, ffs.body || ffs.text);
+						if (ffs.ok) {
+							answered++;
+							const list = Array.isArray(ffs.body) ? ffs.body : null;
+							const row = list ? list.find((p) => String(p.player_id) === String(targetId)) || list[0] : null;
+							if (row && Number(row.bs_estimate) > 0) est = Number(row.bs_estimate);
+						}
+					}
+					tab.bs = est;
+					onChange();
+					if (est || answered === 2) writeBsCache(est);
+				};
+				fetchBS();
+			}
 			if (isAttackPage) {
 				let settingsVisible = localStorage.getItem("tae-settings-visible") !== "false";
 				let slot = Number(localStorage.getItem("torn-attack-slot")) || 1;
@@ -7858,61 +8055,8 @@ html body .dss-price-stale-banner .dss-psb-close { color:${N.muted}; }
 							state: null,
 							until: 0
 						};
-						const STATUS_MARKS = {
-							Okay: [
-								"🟢",
-								"#22c55e",
-								false
-							],
-							Hospital: [
-								"🏥",
-								"#ef4444",
-								true
-							],
-							Jail: [
-								"⛓️",
-								"#f59e0b",
-								true
-							],
-							Federal: [
-								"⛓️",
-								"#f59e0b",
-								false
-							],
-							Traveling: [
-								"✈️",
-								"#3b82f6",
-								true
-							],
-							Abroad: [
-								"🌍",
-								"#3b82f6",
-								false
-							]
-						};
-						const GREY_DOT = "#9ca3af";
-						const fmtLeft = (sec) => {
-							const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), x = sec % 60;
-							return h ? `${h}:${String(m).padStart(2, "0")}:${String(x).padStart(2, "0")}` : `${m}:${String(x).padStart(2, "0")}`;
-						};
-						const fmtBS = (n) => {
-							if (!(n > 0)) return "?";
-							const u = [
-								[0xe8d4a51000, "t"],
-								[1e9, "b"],
-								[1e6, "m"],
-								[1e3, "k"]
-							].find(([v]) => n >= v);
-							if (!u) return String(Math.round(n));
-							const v = n / u[0];
-							return String(Number(v.toFixed(v >= 100 ? 0 : v >= 10 ? 1 : 2))) + u[1];
-						};
-						const timeLeft = () => Math.max(0, tab.until - Math.floor(Date.now() / 1e3));
-						const effectiveState = () => {
-							const mark = STATUS_MARKS[tab.state];
-							if (mark && mark[2] && tab.until && timeLeft() === 0 && tab.state !== "Traveling") return "Okay";
-							return tab.state;
-						};
+						const timeLeft = () => targetTimeLeft(tab);
+						const effectiveState = () => targetEffectiveState(tab);
 						const buildTitle = () => {
 							if (!tab.name) return null;
 							const st = effectiveState();
@@ -7988,145 +8132,7 @@ html body .dss-price-stale-banner .dss-psb-close { color:${N.muted}; }
 							renderTitle();
 							if (tab.state) drawFavicon();
 						};
-						let lastStatusFetch = 0;
-						const fetchStatus = async () => {
-							const key = Storage.getSettings().apiKey;
-							if (!key) return;
-							lastStatusFetch = Date.now();
-							try {
-								const res = await fetch(`${API_BASE}/user?id=${userID}&timestamp=${Math.floor(Date.now() / 1e3)}`, { headers: tornAuth(key) });
-								if (!res.ok) return;
-								const data = await res.json();
-								const status = data?.profile?.status;
-								if (!status || data?.error) return;
-								tab.state = status.state || null;
-								tab.until = Number(status.until) || 0;
-								if (!tab.name && data?.profile?.name) tab.name = data.profile.name;
-								render();
-							} catch (e) {}
-						};
-						const POLL_SLOW = 6e4, POLL_FAST = 15e3, FAST_WINDOW = 120;
-						let pollTimer = null;
-						const scheduleStatus = () => {
-							if (pollTimer) clearTimeout(pollTimer);
-							let wait = POLL_SLOW;
-							const mark = STATUS_MARKS[tab.state];
-							if (mark && mark[2] && tab.until) {
-								const left = timeLeft();
-								if (left <= FAST_WINDOW) wait = POLL_FAST;
-								else wait = Math.min(POLL_SLOW, (left - FAST_WINDOW) * 1e3 + 1e3);
-								if (left > 0 && left * 1e3 + 1500 < wait) wait = left * 1e3 + 1500;
-							}
-							pollTimer = setTimeout(async () => {
-								await fetchStatus();
-								scheduleStatus();
-							}, wait);
-						};
-						fetchStatus().then(scheduleStatus);
-						window.addEventListener("focus", () => {
-							if (Date.now() - lastStatusFetch > 1e4) fetchStatus().then(scheduleStatus);
-						});
-						setInterval(() => {
-							if (tab.state && tab.until) render();
-						}, 1e3);
-						const BS_CACHE_KEY = "dss_ae_bs_cache_v3";
-						const BS_TTL = 5 * 864e5, BS_MISS_TTL = 12 * 36e5;
-						const BSP_URL = "https://www.lol-manager.com/api/battlestats";
-						const BSP_VERSION = "9.4.7";
-						const FFS_URL = "https://ffscouter.com/api/v1/get-stats";
-						const bsLog = (...a) => console.log("[DSS AE stats]", ...a);
-						const readBsCache = () => {
-							try {
-								return GM_getValue(BS_CACHE_KEY, {}) || {};
-							} catch (e) {
-								return {};
-							}
-						};
-						const writeBsCache = (val) => {
-							try {
-								const c = readBsCache(), now = Date.now();
-								Object.keys(c).forEach((k) => {
-									if (now - c[k].at > BS_TTL) delete c[k];
-								});
-								c[userID] = {
-									v: val,
-									at: now
-								};
-								GM_setValue(BS_CACHE_KEY, c);
-							} catch (e) {}
-						};
-						const getJson = (url) => new Promise((resolve) => {
-							gmRequest({
-								method: "GET",
-								url,
-								timeout: 15e3,
-								headers: { "Accept": "application/json" },
-								onload: (r) => {
-									let body = null;
-									try {
-										body = JSON.parse(r.responseText);
-									} catch (e) {}
-									if (typeof body === "string") {
-										try {
-											body = JSON.parse(body);
-										} catch (e) {}
-									}
-									resolve({
-										ok: body !== null,
-										status: r.status,
-										body,
-										text: body === null ? String(r.responseText || "").slice(0, 200) : ""
-									});
-								},
-								onerror: (e) => resolve({
-									ok: false,
-									status: 0,
-									body: null,
-									text: "request error " + (e && (e.error || e.message) || "")
-								}),
-								ontimeout: () => resolve({
-									ok: false,
-									status: 0,
-									body: null,
-									text: "timeout"
-								})
-							});
-						});
-						const fetchBS = async () => {
-							const hit = readBsCache()[userID];
-							if (hit && Date.now() - hit.at < (hit.v > 0 ? BS_TTL : BS_MISS_TTL)) {
-								tab.bs = hit.v || 0;
-								render();
-								return;
-							}
-							const key = Storage.getSettings().apiKey;
-							if (!key) {
-								bsLog("no DSS API key set");
-								return;
-							}
-							let est = 0, answered = 0;
-							const bsp = await getJson(`${BSP_URL}/${encodeURIComponent(key)}/${userID}/${BSP_VERSION}`);
-							bsLog("BSP", bsp.status, bsp.body || bsp.text);
-							if (bsp.ok) {
-								answered++;
-								const b = bsp.body;
-								if (b && b.Result !== 0 && b.Result !== 4 && Number(b.TBS) > 0) est = Number(b.TBS);
-							}
-							if (!est) {
-								const ffs = await getJson(`${FFS_URL}?key=${encodeURIComponent(key)}&targets=${userID}`);
-								bsLog("FFScouter", ffs.status, ffs.body || ffs.text);
-								if (ffs.ok) {
-									answered++;
-									const list = Array.isArray(ffs.body) ? ffs.body : null;
-									const row = list ? list.find((p) => String(p.player_id) === String(userID)) || list[0] : null;
-									if (row && Number(row.bs_estimate) > 0) est = Number(row.bs_estimate);
-								}
-							}
-							tab.bs = est;
-							render();
-							if (est || answered === 2) writeBsCache(est);
-						};
-						fetchBS();
+						watchTarget(userID, tab, render);
 						const applyTabName = () => {
 							tab.name = getNameFromPage() || tab.name || userID;
 							titleObs = new MutationObserver(() => {
@@ -9152,6 +9158,70 @@ html body .dss-price-stale-banner .dss-psb-close { color:${N.muted}; }
 				}
 			}
 			const isProfilePage = url.includes("profiles.php");
+			if (isProfilePage && IS_PDA) {
+				const xid = new URLSearchParams(window.location.search).get("XID");
+				if (xid && Storage.getSettings().apiKey) {
+					GM_addStyle(`
+            #dss-ae-profile-badge {
+                position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+                display: inline-flex; align-items: center; gap: 6px;
+                font-size: 12px; font-weight: normal; line-height: 1; white-space: nowrap;
+                color: #ddd; background: #1f1f1f; border: 1px solid #444; border-radius: 12px;
+                padding: 3px 9px;
+            }
+            #dss-ae-profile-badge .dss-ae-sep { color: #666; }
+            #dss-ae-profile-badge .dss-ae-bs { color: #fbbf24; font-weight: bold; }
+        `);
+					const STATE_LABEL = {
+						Okay: "Okay",
+						Hospital: "Hospital",
+						Jail: "Jail",
+						Federal: "Federal",
+						Traveling: "Travelling",
+						Abroad: "Abroad"
+					};
+					const target = {
+						name: null,
+						bs: null,
+						state: null,
+						until: 0
+					};
+					const findHeader = () => [...document.querySelectorAll("div, h4, h5, span")].find((el) => el.childElementCount === 0 && el.textContent.trim() === "User Information");
+					const renderBadge = () => {
+						if (!target.state && target.bs === null) return;
+						let badge = document.getElementById("dss-ae-profile-badge");
+						if (!badge) {
+							const header = findHeader();
+							if (!header) return;
+							if (getComputedStyle(header).position === "static") header.style.position = "relative";
+							badge = document.createElement("span");
+							badge.id = "dss-ae-profile-badge";
+							badge.innerHTML = "<span class=\"dss-ae-st\"></span><span class=\"dss-ae-sep\">|</span><span class=\"dss-ae-bs\"></span>";
+							header.appendChild(badge);
+						}
+						const st = targetEffectiveState(target);
+						const mark = STATUS_MARKS[st];
+						let text = "";
+						if (st) {
+							text = (mark ? mark[0] + " " : "") + (STATE_LABEL[st] || st);
+							const left = targetTimeLeft(target);
+							if (mark && mark[2] && target.until && left > 0) text += " " + fmtLeft(left);
+						}
+						badge.querySelector(".dss-ae-st").textContent = text;
+						badge.querySelector(".dss-ae-sep").style.display = text && target.bs !== null ? "" : "none";
+						badge.querySelector(".dss-ae-bs").textContent = target.bs !== null ? fmtBS(target.bs) : "";
+					};
+					watchTarget(xid, target, renderBadge);
+					const waitHeader = setInterval(() => {
+						if (document.getElementById("dss-ae-profile-badge")) {
+							clearInterval(waitHeader);
+							return;
+						}
+						renderBadge();
+					}, 500);
+					setTimeout(() => clearInterval(waitHeader), 15e3);
+				}
+			}
 			if (isProfilePage) {
 				const aboApiKey = Storage.getSettings().apiKey;
 				const aboXID = new URLSearchParams(window.location.search).get("XID");

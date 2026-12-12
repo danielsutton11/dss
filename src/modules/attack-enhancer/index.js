@@ -1,4 +1,4 @@
-import { API_BASE, tornAuth } from '../../core/constants.js';
+import { API_BASE, tornAuth, IS_PDA } from '../../core/constants.js';
 import { gmRequest } from '../../core/request.js';
 import { registerModule } from '../../core/registry.js';
 import { Storage } from '../../core/storage.js';
@@ -11,7 +11,7 @@ import guide from './guide.html?raw';
 
 registerModule('attack-enhancer', {
 name: 'Attack Enhancer',
-version: '1.3',
+version: '1.4',
 description: 'Attack page enhancer: Custom button positioning, execute % alert, mobile HUD (temp effects, attackers), current hospital time. Profile Page: Allows clicking attack when in hospital. Faction War page: Adds online status overview.',
 pages: ['/loader.php', '/loader2.php', '/page.php?sid=attack', '/factions.php', '/profiles.php', '/city.php'],
 guide,
@@ -1154,6 +1154,156 @@ if (!isAttackPage && !url.includes('profiles.php')) return; // Exit early if not
 const params = new URLSearchParams(window.location.search);
 const userID = params.get('user2ID');
 
+// ═════════════════════════════════════════════════════════════════════════
+// TARGET WATCH — status (Torn API) + battle stat estimate (BSP, then FFScouter)
+// Shared by the attack page tab title and the PDA profile badge.
+// ═════════════════════════════════════════════════════════════════════════
+
+// state → [emoji, favicon dot colour, show countdown]
+const STATUS_MARKS = {
+    Okay:      ['\u{1F7E2}', '#22c55e', false],
+    Hospital:  ['\u{1F3E5}', '#ef4444', true],
+    Jail:      ['⛓️', '#f59e0b', true],
+    Federal:   ['⛓️', '#f59e0b', false],
+    Traveling: ['✈️', '#3b82f6', true],
+    Abroad:    ['\u{1F30D}', '#3b82f6', false],
+};
+const GREY_DOT = '#9ca3af';
+
+const fmtLeft = (sec) => {
+    const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), x = sec % 60;
+    return h ? `${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}` : `${m}:${String(x).padStart(2, '0')}`;
+};
+const fmtBS = (n) => {
+    if (!(n > 0)) return '?';
+    const u = [[1e12, 't'], [1e9, 'b'], [1e6, 'm'], [1e3, 'k']].find(([v]) => n >= v);
+    if (!u) return String(Math.round(n));
+    const v = n / u[0];
+    return String(Number(v.toFixed(v >= 100 ? 0 : v >= 10 ? 1 : 2))) + u[1];
+};
+
+const targetTimeLeft = (tab) => Math.max(0, tab.until - Math.floor(Date.now() / 1000));
+// A timed state that has run out is shown as Okay until the next check confirms it.
+const targetEffectiveState = (tab) => {
+    const mark = STATUS_MARKS[tab.state];
+    if (mark && mark[2] && tab.until && targetTimeLeft(tab) === 0 && tab.state !== 'Traveling') return 'Okay';
+    return tab.state;
+};
+
+/** Fills tab.{state, until, name, bs} for targetId and calls onChange on every update. */
+function watchTarget(targetId, tab, onChange) {
+    // ── Status (Torn API) ──
+    let lastStatusFetch = 0;
+    const fetchStatus = async () => {
+        const key = Storage.getSettings().apiKey;
+        if (!key) return;
+        lastStatusFetch = Date.now();
+        try {
+            const res = await fetch(`${API_BASE}/user?id=${targetId}&timestamp=${Math.floor(Date.now() / 1000)}`, { headers: tornAuth(key) });
+            if (!res.ok) return;
+            const data = await res.json();
+            const status = data?.profile?.status;
+            if (!status || data?.error) return;
+            tab.state = status.state || null;
+            tab.until = Number(status.until) || 0;
+            if (!tab.name && data?.profile?.name) tab.name = data.profile.name;
+            onChange();
+        } catch (e) { /* network — next focus retries */ }
+    };
+    // Background polling of the Torn API (allowed; only page reading is focus-gated).
+    // Every 60s, every 15s in the last 2 minutes of a hospital/jail/travel timer,
+    // and once right as the timer runs out.
+    const POLL_SLOW = 60000, POLL_FAST = 15000, FAST_WINDOW = 120;
+    let pollTimer = null;
+    const scheduleStatus = () => {
+        if (pollTimer) clearTimeout(pollTimer);
+        let wait = POLL_SLOW;
+        const mark = STATUS_MARKS[tab.state];
+        if (mark && mark[2] && tab.until) {
+            const left = targetTimeLeft(tab);
+            if (left <= FAST_WINDOW) wait = POLL_FAST;
+            else wait = Math.min(POLL_SLOW, (left - FAST_WINDOW) * 1000 + 1000);
+            if (left > 0 && left * 1000 + 1500 < wait) wait = left * 1000 + 1500;
+        }
+        pollTimer = setTimeout(async () => { await fetchStatus(); scheduleStatus(); }, wait);
+    };
+    fetchStatus().then(scheduleStatus);
+    window.addEventListener('focus', () => {
+        if (Date.now() - lastStatusFetch > 10000) fetchStatus().then(scheduleStatus);
+    });
+    // Local countdown only — no API calls.
+    setInterval(() => { if (tab.state && tab.until) onChange(); }, 1000);
+
+    // ── Battle stat estimate (BSP, then FFScouter), cached 5 days ──
+    // v3: earlier versions could cache a miss wrongly (failed request, unparsed BSP reply); drop those.
+    const BS_CACHE_KEY = 'dss_ae_bs_cache_v3';
+    const BS_TTL = 5 * 86400000, BS_MISS_TTL = 12 * 3600000;
+    const BSP_URL = 'https://www.lol-manager.com/api/battlestats';
+    const BSP_VERSION = '9.4.7';
+    const FFS_URL = 'https://ffscouter.com/api/v1/get-stats';
+    const bsLog = (...a) => console.log('[DSS AE stats]', ...a);
+
+    const readBsCache = () => { try { return GM_getValue(BS_CACHE_KEY, {}) || {}; } catch (e) { return {}; } };
+    const writeBsCache = (val) => {
+        try {
+            const c = readBsCache(), now = Date.now();
+            Object.keys(c).forEach(k => { if (now - c[k].at > BS_TTL) delete c[k]; });
+            c[targetId] = { v: val, at: now };
+            GM_setValue(BS_CACHE_KEY, c);
+        } catch (e) { /* cache is optional */ }
+    };
+    // Resolves { ok, status, body }. ok = the service answered with JSON (any HTTP code).
+    const getJson = (url) => new Promise(resolve => {
+        gmRequest({
+            method: 'GET', url, timeout: 15000,
+            headers: { 'Accept': 'application/json' },
+            onload: (r) => {
+                let body = null;
+                try { body = JSON.parse(r.responseText); } catch (e) { /* not JSON */ }
+                // BSP sends its JSON wrapped in a string, so it needs a second parse.
+                if (typeof body === 'string') { try { body = JSON.parse(body); } catch (e) { /* leave as text */ } }
+                resolve({ ok: body !== null, status: r.status, body, text: body === null ? String(r.responseText || '').slice(0, 200) : '' });
+            },
+            onerror: (e) => resolve({ ok: false, status: 0, body: null, text: 'request error ' + (e && (e.error || e.message) || '') }),
+            ontimeout: () => resolve({ ok: false, status: 0, body: null, text: 'timeout' }),
+        });
+    });
+    const fetchBS = async () => {
+        const hit = readBsCache()[targetId];
+        if (hit && Date.now() - hit.at < (hit.v > 0 ? BS_TTL : BS_MISS_TTL)) {
+            tab.bs = hit.v || 0; onChange(); return;
+        }
+        const key = Storage.getSettings().apiKey;
+        if (!key) { bsLog('no DSS API key set'); return; }
+        let est = 0, answered = 0;
+        // BSP: needs an active BSP subscription on the key. Result 0 and 4 are failures.
+        const bsp = await getJson(`${BSP_URL}/${encodeURIComponent(key)}/${targetId}/${BSP_VERSION}`);
+        bsLog('BSP', bsp.status, bsp.body || bsp.text);
+        if (bsp.ok) {
+            answered++;
+            const b = bsp.body;
+            if (b && b.Result !== 0 && b.Result !== 4 && Number(b.TBS) > 0) est = Number(b.TBS);
+        }
+        // FFScouter: needs the key registered on ffscouter.com.
+        if (!est) {
+            const ffs = await getJson(`${FFS_URL}?key=${encodeURIComponent(key)}&targets=${targetId}`);
+            bsLog('FFScouter', ffs.status, ffs.body || ffs.text);
+            if (ffs.ok) {
+                answered++;
+                const list = Array.isArray(ffs.body) ? ffs.body : null;
+                const row = list ? list.find(p => String(p.player_id) === String(targetId)) || list[0] : null;
+                if (row && Number(row.bs_estimate) > 0) est = Number(row.bs_estimate);
+            }
+        }
+        tab.bs = est;
+        onChange();
+        // Only cache a hit, or a miss that both services actually answered.
+        if (est || answered === 2) writeBsCache(est);
+    };
+    fetchBS();
+
+}
+
 if (isAttackPage) {
 
     // ── Persisted settings ───────────────────────────────────────────────────
@@ -1191,36 +1341,8 @@ if (isAttackPage) {
         if (titleEl) {
             const tab = { name: null, bs: null, state: null, until: 0 };
 
-            // state → [emoji, favicon dot colour, show countdown]
-            const STATUS_MARKS = {
-                Okay:      ['\u{1F7E2}', '#22c55e', false],
-                Hospital:  ['\u{1F3E5}', '#ef4444', true],
-                Jail:      ['⛓️', '#f59e0b', true],
-                Federal:   ['⛓️', '#f59e0b', false],
-                Traveling: ['✈️', '#3b82f6', true],
-                Abroad:    ['\u{1F30D}', '#3b82f6', false],
-            };
-            const GREY_DOT = '#9ca3af';
-
-            const fmtLeft = (sec) => {
-                const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), x = sec % 60;
-                return h ? `${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}` : `${m}:${String(x).padStart(2, '0')}`;
-            };
-            const fmtBS = (n) => {
-                if (!(n > 0)) return '?';
-                const u = [[1e12, 't'], [1e9, 'b'], [1e6, 'm'], [1e3, 'k']].find(([v]) => n >= v);
-                if (!u) return String(Math.round(n));
-                const v = n / u[0];
-                return String(Number(v.toFixed(v >= 100 ? 0 : v >= 10 ? 1 : 2))) + u[1];
-            };
-
-            const timeLeft = () => Math.max(0, tab.until - Math.floor(Date.now() / 1000));
-            // A timed state that has run out is shown as Okay until the next check confirms it.
-            const effectiveState = () => {
-                const mark = STATUS_MARKS[tab.state];
-                if (mark && mark[2] && tab.until && timeLeft() === 0 && tab.state !== 'Traveling') return 'Okay';
-                return tab.state;
-            };
+            const timeLeft = () => targetTimeLeft(tab);
+            const effectiveState = () => targetEffectiveState(tab);
 
             const buildTitle = () => {
                 if (!tab.name) return null;
@@ -1279,115 +1401,7 @@ if (isAttackPage) {
 
             const render = () => { renderTitle(); if (tab.state) drawFavicon(); };
 
-            // ── Status (Torn API) ──
-            let lastStatusFetch = 0;
-            const fetchStatus = async () => {
-                const key = Storage.getSettings().apiKey;
-                if (!key) return;
-                lastStatusFetch = Date.now();
-                try {
-                    const res = await fetch(`${API_BASE}/user?id=${userID}&timestamp=${Math.floor(Date.now() / 1000)}`, { headers: tornAuth(key) });
-                    if (!res.ok) return;
-                    const data = await res.json();
-                    const status = data?.profile?.status;
-                    if (!status || data?.error) return;
-                    tab.state = status.state || null;
-                    tab.until = Number(status.until) || 0;
-                    if (!tab.name && data?.profile?.name) tab.name = data.profile.name;
-                    render();
-                } catch (e) { /* network — next focus retries */ }
-            };
-            // Background polling of the Torn API (allowed; only page reading is focus-gated).
-            // Every 60s, every 15s in the last 2 minutes of a hospital/jail/travel timer,
-            // and once right as the timer runs out.
-            const POLL_SLOW = 60000, POLL_FAST = 15000, FAST_WINDOW = 120;
-            let pollTimer = null;
-            const scheduleStatus = () => {
-                if (pollTimer) clearTimeout(pollTimer);
-                let wait = POLL_SLOW;
-                const mark = STATUS_MARKS[tab.state];
-                if (mark && mark[2] && tab.until) {
-                    const left = timeLeft();
-                    if (left <= FAST_WINDOW) wait = POLL_FAST;
-                    else wait = Math.min(POLL_SLOW, (left - FAST_WINDOW) * 1000 + 1000);
-                    if (left > 0 && left * 1000 + 1500 < wait) wait = left * 1000 + 1500;
-                }
-                pollTimer = setTimeout(async () => { await fetchStatus(); scheduleStatus(); }, wait);
-            };
-            fetchStatus().then(scheduleStatus);
-            window.addEventListener('focus', () => {
-                if (Date.now() - lastStatusFetch > 10000) fetchStatus().then(scheduleStatus);
-            });
-            // Local countdown only — no API calls.
-            setInterval(() => { if (tab.state && tab.until) render(); }, 1000);
-
-            // ── Battle stat estimate (BSP, then FFScouter), cached 5 days ──
-            // v3: earlier versions could cache a miss wrongly (failed request, unparsed BSP reply); drop those.
-            const BS_CACHE_KEY = 'dss_ae_bs_cache_v3';
-            const BS_TTL = 5 * 86400000, BS_MISS_TTL = 12 * 3600000;
-            const BSP_URL = 'https://www.lol-manager.com/api/battlestats';
-            const BSP_VERSION = '9.4.7';
-            const FFS_URL = 'https://ffscouter.com/api/v1/get-stats';
-            const bsLog = (...a) => console.log('[DSS AE stats]', ...a);
-
-            const readBsCache = () => { try { return GM_getValue(BS_CACHE_KEY, {}) || {}; } catch (e) { return {}; } };
-            const writeBsCache = (val) => {
-                try {
-                    const c = readBsCache(), now = Date.now();
-                    Object.keys(c).forEach(k => { if (now - c[k].at > BS_TTL) delete c[k]; });
-                    c[userID] = { v: val, at: now };
-                    GM_setValue(BS_CACHE_KEY, c);
-                } catch (e) { /* cache is optional */ }
-            };
-            // Resolves { ok, status, body }. ok = the service answered with JSON (any HTTP code).
-            const getJson = (url) => new Promise(resolve => {
-                gmRequest({
-                    method: 'GET', url, timeout: 15000,
-                    headers: { 'Accept': 'application/json' },
-                    onload: (r) => {
-                        let body = null;
-                        try { body = JSON.parse(r.responseText); } catch (e) { /* not JSON */ }
-                        // BSP sends its JSON wrapped in a string, so it needs a second parse.
-                        if (typeof body === 'string') { try { body = JSON.parse(body); } catch (e) { /* leave as text */ } }
-                        resolve({ ok: body !== null, status: r.status, body, text: body === null ? String(r.responseText || '').slice(0, 200) : '' });
-                    },
-                    onerror: (e) => resolve({ ok: false, status: 0, body: null, text: 'request error ' + (e && (e.error || e.message) || '') }),
-                    ontimeout: () => resolve({ ok: false, status: 0, body: null, text: 'timeout' }),
-                });
-            });
-            const fetchBS = async () => {
-                const hit = readBsCache()[userID];
-                if (hit && Date.now() - hit.at < (hit.v > 0 ? BS_TTL : BS_MISS_TTL)) {
-                    tab.bs = hit.v || 0; render(); return;
-                }
-                const key = Storage.getSettings().apiKey;
-                if (!key) { bsLog('no DSS API key set'); return; }
-                let est = 0, answered = 0;
-                // BSP: needs an active BSP subscription on the key. Result 0 and 4 are failures.
-                const bsp = await getJson(`${BSP_URL}/${encodeURIComponent(key)}/${userID}/${BSP_VERSION}`);
-                bsLog('BSP', bsp.status, bsp.body || bsp.text);
-                if (bsp.ok) {
-                    answered++;
-                    const b = bsp.body;
-                    if (b && b.Result !== 0 && b.Result !== 4 && Number(b.TBS) > 0) est = Number(b.TBS);
-                }
-                // FFScouter: needs the key registered on ffscouter.com.
-                if (!est) {
-                    const ffs = await getJson(`${FFS_URL}?key=${encodeURIComponent(key)}&targets=${userID}`);
-                    bsLog('FFScouter', ffs.status, ffs.body || ffs.text);
-                    if (ffs.ok) {
-                        answered++;
-                        const list = Array.isArray(ffs.body) ? ffs.body : null;
-                        const row = list ? list.find(p => String(p.player_id) === String(userID)) || list[0] : null;
-                        if (row && Number(row.bs_estimate) > 0) est = Number(row.bs_estimate);
-                    }
-                }
-                tab.bs = est;
-                render();
-                // Only cache a hit, or a miss that both services actually answered.
-                if (est || answered === 2) writeBsCache(est);
-            };
-            fetchBS();
+            watchTarget(userID, tab, render);
 
             // ── Name (from the page) and keeping Torn from overwriting the title ──
             const applyTabName = () => {
@@ -2393,6 +2407,68 @@ if (isAttackPage && userID) {
 // ═════════════════════════════════════════════════════════════════════════
 
 const isProfilePage = url.includes('profiles.php');
+
+// ═════════════════════════════════════════════════════════════════════════
+// PROFILE STATUS BADGE (Torn PDA only — the tab title isn't visible there)
+// Same status marker, countdown and stat estimate as the attack page tab title,
+// shown on the right of the "User Information" header.
+// ═════════════════════════════════════════════════════════════════════════
+
+if (isProfilePage && IS_PDA) {
+    const xid = new URLSearchParams(window.location.search).get('XID');
+    if (xid && Storage.getSettings().apiKey) {
+        GM_addStyle(`
+            #dss-ae-profile-badge {
+                position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+                display: inline-flex; align-items: center; gap: 6px;
+                font-size: 12px; font-weight: normal; line-height: 1; white-space: nowrap;
+                color: #ddd; background: #1f1f1f; border: 1px solid #444; border-radius: 12px;
+                padding: 3px 9px;
+            }
+            #dss-ae-profile-badge .dss-ae-sep { color: #666; }
+            #dss-ae-profile-badge .dss-ae-bs { color: #fbbf24; font-weight: bold; }
+        `);
+        const STATE_LABEL = { Okay: 'Okay', Hospital: 'Hospital', Jail: 'Jail', Federal: 'Federal', Traveling: 'Travelling', Abroad: 'Abroad' };
+        const target = { name: null, bs: null, state: null, until: 0 };
+
+        const findHeader = () => [...document.querySelectorAll('div, h4, h5, span')]
+            .find(el => el.childElementCount === 0 && el.textContent.trim() === 'User Information');
+
+        const renderBadge = () => {
+            if (!target.state && target.bs === null) return;
+            let badge = document.getElementById('dss-ae-profile-badge');
+            if (!badge) {
+                const header = findHeader();
+                if (!header) return;
+                if (getComputedStyle(header).position === 'static') header.style.position = 'relative';
+                badge = document.createElement('span');
+                badge.id = 'dss-ae-profile-badge';
+                badge.innerHTML = '<span class="dss-ae-st"></span><span class="dss-ae-sep">|</span><span class="dss-ae-bs"></span>';
+                header.appendChild(badge);
+            }
+            const st = targetEffectiveState(target);
+            const mark = STATUS_MARKS[st];
+            let text = '';
+            if (st) {
+                text = (mark ? mark[0] + ' ' : '') + (STATE_LABEL[st] || st);
+                const left = targetTimeLeft(target);
+                if (mark && mark[2] && target.until && left > 0) text += ' ' + fmtLeft(left);
+            }
+            badge.querySelector('.dss-ae-st').textContent = text;
+            badge.querySelector('.dss-ae-sep').style.display = text && target.bs !== null ? '' : 'none';
+            badge.querySelector('.dss-ae-bs').textContent = target.bs !== null ? fmtBS(target.bs) : '';
+        };
+
+        watchTarget(xid, target, renderBadge);
+        // The header can render after the data arrives; retry briefly until it's there.
+        const waitHeader = setInterval(() => {
+            if (document.getElementById('dss-ae-profile-badge')) { clearInterval(waitHeader); return; }
+            renderBadge();
+        }, 500);
+        setTimeout(() => clearInterval(waitHeader), 15000);
+    }
+}
+
 
 if (isProfilePage) {
     const aboApiKey = Storage.getSettings().apiKey;
