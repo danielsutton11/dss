@@ -1305,11 +1305,13 @@ if (isAttackPage) {
             setInterval(() => { if (tab.state && tab.until) render(); }, 1000);
 
             // ── Battle stat estimate (BSP, then FFScouter), cached 5 days ──
-            const BS_CACHE_KEY = 'dss_ae_bs_cache';
+            // v2: v1 could cache a miss after a failed request; drop those.
+            const BS_CACHE_KEY = 'dss_ae_bs_cache_v2';
             const BS_TTL = 5 * 86400000, BS_MISS_TTL = 12 * 3600000;
             const BSP_URL = 'https://www.lol-manager.com/api/battlestats';
             const BSP_VERSION = '9.4.7';
             const FFS_URL = 'https://ffscouter.com/api/v1/get-stats';
+            const bsLog = (...a) => console.log('[DSS AE stats]', ...a);
 
             const readBsCache = () => { try { return GM_getValue(BS_CACHE_KEY, {}) || {}; } catch (e) { return {}; } };
             const writeBsCache = (val) => {
@@ -1320,12 +1322,18 @@ if (isAttackPage) {
                     GM_setValue(BS_CACHE_KEY, c);
                 } catch (e) { /* cache is optional */ }
             };
+            // Resolves { ok, status, body }. ok = the service answered with JSON (any HTTP code).
             const getJson = (url) => new Promise(resolve => {
                 gmRequest({
                     method: 'GET', url, timeout: 15000,
                     headers: { 'Accept': 'application/json' },
-                    onload: (r) => { try { resolve(r.status >= 200 && r.status < 300 ? JSON.parse(r.responseText) : null); } catch (e) { resolve(null); } },
-                    onerror: () => resolve(null), ontimeout: () => resolve(null),
+                    onload: (r) => {
+                        let body = null;
+                        try { body = JSON.parse(r.responseText); } catch (e) { /* not JSON */ }
+                        resolve({ ok: body !== null, status: r.status, body, text: body === null ? String(r.responseText || '').slice(0, 200) : '' });
+                    },
+                    onerror: (e) => resolve({ ok: false, status: 0, body: null, text: 'request error ' + (e && (e.error || e.message) || '') }),
+                    ontimeout: () => resolve({ ok: false, status: 0, body: null, text: 'timeout' }),
                 });
             });
             const fetchBS = async () => {
@@ -1334,20 +1342,31 @@ if (isAttackPage) {
                     tab.bs = hit.v || 0; render(); return;
                 }
                 const key = Storage.getSettings().apiKey;
-                if (!key) return;
-                let est = 0;
+                if (!key) { bsLog('no DSS API key set'); return; }
+                let est = 0, answered = 0;
                 // BSP: needs an active BSP subscription on the key. Result 0 and 4 are failures.
                 const bsp = await getJson(`${BSP_URL}/${encodeURIComponent(key)}/${userID}/${BSP_VERSION}`);
-                if (bsp && bsp.Result !== 0 && bsp.Result !== 4 && Number(bsp.TBS) > 0) est = Number(bsp.TBS);
+                bsLog('BSP', bsp.status, bsp.body || bsp.text);
+                if (bsp.ok) {
+                    answered++;
+                    const b = bsp.body;
+                    if (b && b.Result !== 0 && b.Result !== 4 && Number(b.TBS) > 0) est = Number(b.TBS);
+                }
                 // FFScouter: needs the key registered on ffscouter.com.
                 if (!est) {
                     const ffs = await getJson(`${FFS_URL}?key=${encodeURIComponent(key)}&targets=${userID}`);
-                    const row = Array.isArray(ffs) ? ffs.find(p => String(p.player_id) === String(userID)) || ffs[0] : null;
-                    if (row && Number(row.bs_estimate) > 0) est = Number(row.bs_estimate);
+                    bsLog('FFScouter', ffs.status, ffs.body || ffs.text);
+                    if (ffs.ok) {
+                        answered++;
+                        const list = Array.isArray(ffs.body) ? ffs.body : null;
+                        const row = list ? list.find(p => String(p.player_id) === String(userID)) || list[0] : null;
+                        if (row && Number(row.bs_estimate) > 0) est = Number(row.bs_estimate);
+                    }
                 }
-                writeBsCache(est);
                 tab.bs = est;
                 render();
+                // Only cache a hit, or a miss that both services actually answered.
+                if (est || answered === 2) writeBsCache(est);
             };
             fetchBS();
 
