@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DSS: Unified Script Manager
 // @namespace    http://tampermonkey.net/
-// @version      0.8.11
+// @version      0.8.12
 // @description  Unified manager for DSS (Dsuttz Scripts) modules
 // @author       Dsuttz [1561637]
 // @match        https://www.torn.com/*
@@ -31,7 +31,7 @@
 
 'use strict';
 // src/core/constants.js
-	var DSS_VERSION = "0.8.11";
+	var DSS_VERSION = "0.8.12";
 	var SETTINGS_KEY = "dss_settings";
 	var MODULES_KEY = "dss_modules";
 	var API_BASE = "https://api.torn.com/v2";
@@ -6794,12 +6794,12 @@ html body .dss-price-stale-banner .dss-psb-close { color:${N.muted}; }
 	}
 
 // src/modules/attack-enhancer/guide.html?raw
-	var guide_default$15 = "\n    <div class=\"dss-guide-card\">\n        <div class=\"dss-guide-card-header\">War Page - Online Visibility</div>\n        <div class=\"dss-guide-card-body\">\n            <p>On faction war pages, a collapsible <strong>Online Status</strong> bar appears showing online/idle/offline counts for both sides. Click <strong>Sort</strong> to reorder members by online status.</p>\n            <p>Configure the <strong>Mobilisation Alert</strong> to get a warning when enemy online % exceeds your threshold.</p>\n        </div>\n    </div>\n    <div class=\"dss-guide-card\">\n        <div class=\"dss-guide-card-header\">Attack Page - Button Positioning</div>\n        <div class=\"dss-guide-card-body\">\n            <p>Toggle <strong>Fight</strong> on/off to reposition attack buttons over your chosen weapon slot (Primary/Secondary/Melee). Select a <strong>Type</strong> to show only that button (Leave/Mug/Hosp/Arrest) or All.</p>\n        </div>\n    </div>\n    <div class=\"dss-guide-card\">\n        <div class=\"dss-guide-card-header\">Attack Page - Tab Title</div>\n        <div class=\"dss-guide-card-body\">\n            <p>The browser tab shows the target's <strong>name</strong>, their <strong>battle stat estimate</strong> and their <strong>status</strong>, e.g. <strong>&#x1F3E5; 4:12 Crystal_Castles [1.2b]</strong>. The tab icon gets a matching coloured dot.</p>\n            <p>&#x1F7E2; green = okay &middot; &#x1F3E5; red = hospital (with countdown) &middot; &#x26D3;&#xFE0F; amber = jail (with countdown) &middot; &#x2708;&#xFE0F; blue = travelling &middot; &#x1F30D; blue = abroad. Status is checked every minute, every 15 seconds in the last 2 minutes of a timer, and when you switch to the tab, so early revives, busts and re-hospitalisations show up in background tabs too.</p>\n            <p>Stats come from <strong>BSP</strong> (needs an active BSP subscription on your DSS key), falling back to <strong>FFScouter</strong> (needs your key registered on ffscouter.com), and are cached for 5 days. <strong>[?]</strong> means neither had an estimate.</p>\n            <p>In <strong>Torn PDA</strong>, where the tab title isn't visible, the same status and estimate show on the right of the <strong>User Information</strong> header on profile pages.</p>\n        </div>\n    </div>\n    <div class=\"dss-guide-card\">\n        <div class=\"dss-guide-card-header\">Attack Page - Execute Alert</div>\n        <div class=\"dss-guide-card-body\">\n            <p>Toggle <strong>Execute</strong> on and set a <strong>%</strong> threshold. When the target's health drops below that percentage, the Secondary weapon slot highlights red as a visual cue to finish the fight.</p>\n        </div>\n    </div>\n    <div class=\"dss-guide-card\">\n        <div class=\"dss-guide-card-header\">Mobile HUD</div>\n        <div class=\"dss-guide-card-body\">\n            <p>On mobile attack pages, an extra HUD row shows the number of <strong>Attackers</strong> in the loader, the enemy's <strong>Loadout</strong> with weapon bonuses highlighted (Parry and Bloodlust flagged as dangers), and active <strong>Effects</strong> on you.</p>\n            <p>Vision effects like <strong>Smoked</strong> and <strong>Blinded</strong> are highlighted in red. DOT effects like <strong>Bleeding</strong> and <strong>Burning</strong> appear in orange.</p>\n        </div>\n    </div>\n    <div class=\"dss-guide-card\">\n            <div class=\"dss-guide-card-header\">Attack Page - Hospital Timer</div>\n            <div class=\"dss-guide-card-body\">\n            <p>When your target is in hospital, a <strong>countdown timer</strong> appears in the attack page header showing their remaining hospital time. A <strong>Reload</strong> button appears alongside it.</p>\n                  <p>At <strong>10 seconds</strong> remaining, the timer flashes green. If the target leaves hospital early, the timer changes to <strong>Target out of Hospital!</strong></p>\n              </div>\n          </div>\n          <div class=\"dss-guide-card\">\n              <div class=\"dss-guide-card-header\">Profile Page - Attack Button Override</div>\n              <div class=\"dss-guide-card-body\">\n                  <p>When viewing the profile of a player who is in hospital, the greyed-out <strong>Attack</strong> button is re-enabled with a blue glow (hover tooltip: <strong>\"Bypass — Click to Attack\"</strong>) so you can click through to the attack page anyway.</p>\n              </div>\n          </div>\n       <div class=\"dss-guide-card\">\n        <div class=\"dss-guide-card-header\">War Page - Hospital Timers</div>\n        <div class=\"dss-guide-card-body\">\n            <p>On faction war pages, <strong>Hospital</strong> in the status column is replaced with a live countdown (red, turning <strong>green</strong> in the last 5 minutes). Revives and status changes are picked up automatically.</p>\n            <p>Uses two or three API calls per refresh (not one per player), only while the tab is focused and someone is in hospital. <strong>Sort</strong> still works and orders hospitalised players by who gets out first.</p>\n        </div>\n    </div>\n        <div class=\"dss-guide-card\">\n        <div class=\"dss-guide-card-header\">War Page - Hospital Timers</div>\n        <div class=\"dss-guide-card-body\">\n            <p>On faction war pages, <strong>Hospital</strong> in the status column is replaced with a live countdown (red, turning <strong>green</strong> in the last 5 minutes). Revives and status changes are picked up automatically.</p>\n            <p>Uses two or three API calls per refresh (not one per player), only while the tab is focused and someone is in hospital. <strong>Sort</strong> still works and orders hospitalised players by who gets out first.</p>\n            <label style=\"display:flex;align-items:center;gap:8px;cursor:pointer;margin-top:10px;\">\n                <input type=\"checkbox\" id=\"dss-ae-hosp-timers\">\n                <span>Enable hospital timers <span style=\"color:#777;\">(turn off if you use CAT)</span></span>\n            </label>\n            <div id=\"dss-ae-hosp-timers-status\" style=\"font-size:11px;color:#4caf50;min-height:14px;margin-top:4px;\"></div>\n        </div>\n    </div>\n\n\n    ";
+	var guide_default$15 = "\n    <div class=\"dss-guide-card\">\n        <div class=\"dss-guide-card-header\">War Page - Online Visibility</div>\n        <div class=\"dss-guide-card-body\">\n            <p>On faction war pages, a collapsible <strong>Online Status</strong> bar appears showing online/idle/offline counts for both sides. Click <strong>Sort</strong> to reorder members by online status.</p>\n            <p>Configure the <strong>Mobilisation Alert</strong> to get a warning when enemy online % exceeds your threshold.</p>\n        </div>\n    </div>\n    <div class=\"dss-guide-card\">\n        <div class=\"dss-guide-card-header\">Attack Page - Button Positioning</div>\n        <div class=\"dss-guide-card-body\">\n            <p>Toggle <strong>Fight</strong> on/off to reposition attack buttons over your chosen weapon slot (Primary/Secondary/Melee). Select a <strong>Type</strong> to show only that button (Leave/Mug/Hosp/Arrest) or All.</p>\n        </div>\n    </div>\n    <div class=\"dss-guide-card\">\n        <div class=\"dss-guide-card-header\">Attack Page - Tab Title</div>\n        <div class=\"dss-guide-card-body\">\n            <p>The browser tab shows the target's <strong>name</strong>, their <strong>battle stat estimate</strong> and their <strong>status</strong>, e.g. <strong>&#x1F7E2;&#x1F3E5; 4:12 Crystal_Castles [1.2b]</strong>. The tab icon gets a matching coloured dot.</p>\n            <p>The first marker is whether they're online: &#x1F7E2; online &middot; &#x1F7E1; idle &middot; &#x26AA; offline.</p>\n            <p>&#x2705; green = okay &middot; &#x1F3E5; red = hospital (with countdown) &middot; &#x26D3;&#xFE0F; amber = jail (with countdown) &middot; &#x2708;&#xFE0F; blue = travelling &middot; &#x1F30D; blue = abroad. Status is checked every minute, every 15 seconds in the last 2 minutes of a timer, and when you switch to the tab, so early revives, busts and re-hospitalisations show up in background tabs too.</p>\n            <p>Stats come from <strong>BSP</strong> (needs an active BSP subscription on your DSS key), falling back to <strong>FFScouter</strong> (needs your key registered on ffscouter.com), and are cached for 5 days. <strong>[?]</strong> means neither had an estimate.</p>\n            <p>In <strong>Torn PDA</strong>, where the tab title isn't visible, the same status and estimate show on the right of the <strong>User Information</strong> header on profile pages.</p>\n        </div>\n    </div>\n    <div class=\"dss-guide-card\">\n        <div class=\"dss-guide-card-header\">Attack Page - Execute Alert</div>\n        <div class=\"dss-guide-card-body\">\n            <p>Toggle <strong>Execute</strong> on and set a <strong>%</strong> threshold. When the target's health drops below that percentage, the Secondary weapon slot highlights red as a visual cue to finish the fight.</p>\n        </div>\n    </div>\n    <div class=\"dss-guide-card\">\n        <div class=\"dss-guide-card-header\">Mobile HUD</div>\n        <div class=\"dss-guide-card-body\">\n            <p>On mobile attack pages, an extra HUD row shows the number of <strong>Attackers</strong> in the loader, the enemy's <strong>Loadout</strong> with weapon bonuses highlighted (Parry and Bloodlust flagged as dangers), and active <strong>Effects</strong> on you.</p>\n            <p>Vision effects like <strong>Smoked</strong> and <strong>Blinded</strong> are highlighted in red. DOT effects like <strong>Bleeding</strong> and <strong>Burning</strong> appear in orange.</p>\n        </div>\n    </div>\n    <div class=\"dss-guide-card\">\n            <div class=\"dss-guide-card-header\">Attack Page - Hospital Timer</div>\n            <div class=\"dss-guide-card-body\">\n            <p>When your target is in hospital, a <strong>countdown timer</strong> appears in the attack page header showing their remaining hospital time. A <strong>Reload</strong> button appears alongside it.</p>\n                  <p>At <strong>10 seconds</strong> remaining, the timer flashes green. If the target leaves hospital early, the timer changes to <strong>Target out of Hospital!</strong></p>\n              </div>\n          </div>\n          <div class=\"dss-guide-card\">\n              <div class=\"dss-guide-card-header\">Profile Page - Attack Button Override</div>\n              <div class=\"dss-guide-card-body\">\n                  <p>When viewing the profile of a player who is in hospital, the greyed-out <strong>Attack</strong> button is re-enabled with a blue glow (hover tooltip: <strong>\"Bypass — Click to Attack\"</strong>) so you can click through to the attack page anyway.</p>\n              </div>\n          </div>\n       <div class=\"dss-guide-card\">\n        <div class=\"dss-guide-card-header\">War Page - Hospital Timers</div>\n        <div class=\"dss-guide-card-body\">\n            <p>On faction war pages, <strong>Hospital</strong> in the status column is replaced with a live countdown (red, turning <strong>green</strong> in the last 5 minutes). Revives and status changes are picked up automatically.</p>\n            <p>Uses two or three API calls per refresh (not one per player), only while the tab is focused and someone is in hospital. <strong>Sort</strong> still works and orders hospitalised players by who gets out first.</p>\n        </div>\n    </div>\n        <div class=\"dss-guide-card\">\n        <div class=\"dss-guide-card-header\">War Page - Hospital Timers</div>\n        <div class=\"dss-guide-card-body\">\n            <p>On faction war pages, <strong>Hospital</strong> in the status column is replaced with a live countdown (red, turning <strong>green</strong> in the last 5 minutes). Revives and status changes are picked up automatically.</p>\n            <p>Uses two or three API calls per refresh (not one per player), only while the tab is focused and someone is in hospital. <strong>Sort</strong> still works and orders hospitalised players by who gets out first.</p>\n            <label style=\"display:flex;align-items:center;gap:8px;cursor:pointer;margin-top:10px;\">\n                <input type=\"checkbox\" id=\"dss-ae-hosp-timers\">\n                <span>Enable hospital timers <span style=\"color:#777;\">(turn off if you use CAT)</span></span>\n            </label>\n            <div id=\"dss-ae-hosp-timers-status\" style=\"font-size:11px;color:#4caf50;min-height:14px;margin-top:4px;\"></div>\n        </div>\n    </div>\n\n\n    ";
 
 // src/modules/attack-enhancer/index.js
 	registerModule("attack-enhancer", {
 		name: "Attack Enhancer",
-		version: "1.4",
+		version: "1.5",
 		description: "Attack page enhancer: Custom button positioning, execute % alert, mobile HUD (temp effects, attackers), current hospital time. Profile Page: Allows clicking attack when in hospital. Faction War page: Adds online status overview.",
 		pages: [
 			"/loader.php",
@@ -7821,7 +7821,7 @@ html body .dss-price-stale-banner .dss-psb-close { color:${N.muted}; }
 			const userID = params.get("user2ID");
 			const STATUS_MARKS = {
 				Okay: [
-					"🟢",
+					"✅",
 					"#22c55e",
 					false
 				],
@@ -7852,6 +7852,11 @@ html body .dss-price-stale-banner .dss-psb-close { color:${N.muted}; }
 				]
 			};
 			const GREY_DOT = "#9ca3af";
+			const ONLINE_MARKS = {
+				Online: "🟢",
+				Idle: "🟡",
+				Offline: "⚪"
+			};
 			const fmtLeft = (sec) => {
 				const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), x = sec % 60;
 				return h ? `${h}:${String(m).padStart(2, "0")}:${String(x).padStart(2, "0")}` : `${m}:${String(x).padStart(2, "0")}`;
@@ -7889,6 +7894,9 @@ html body .dss-price-stale-banner .dss-psb-close { color:${N.muted}; }
 						if (!status || data?.error) return;
 						tab.state = status.state || null;
 						tab.until = Number(status.until) || 0;
+						const lastAction = data?.profile?.last_action || data?.last_action;
+						tab.online = lastAction?.status || null;
+						if (!lastAction) console.log("[DSS AE stats] no last_action in the Torn profile reply", Object.keys(data?.profile || data || {}));
 						if (!tab.name && data?.profile?.name) tab.name = data.profile.name;
 						onChange();
 					} catch (e) {}
@@ -8053,7 +8061,8 @@ html body .dss-price-stale-banner .dss-psb-close { color:${N.muted}; }
 							name: null,
 							bs: null,
 							state: null,
-							until: 0
+							until: 0,
+							online: null
 						};
 						const timeLeft = () => targetTimeLeft(tab);
 						const effectiveState = () => targetEffectiveState(tab);
@@ -8062,10 +8071,9 @@ html body .dss-price-stale-banner .dss-psb-close { color:${N.muted}; }
 							const st = effectiveState();
 							const mark = STATUS_MARKS[st];
 							const parts = [];
-							if (mark) {
-								parts.push(mark[0]);
-								if (mark[2] && tab.until && timeLeft() > 0) parts.push(fmtLeft(timeLeft()));
-							}
+							const lead = (ONLINE_MARKS[tab.online] || "") + (mark ? mark[0] : "");
+							if (lead) parts.push(lead);
+							if (mark && mark[2] && tab.until && timeLeft() > 0) parts.push(fmtLeft(timeLeft()));
 							parts.push(tab.name);
 							if (tab.bs !== null) parts.push(`[${fmtBS(tab.bs)}]`);
 							return parts.join(" ");
@@ -9184,7 +9192,8 @@ html body .dss-price-stale-banner .dss-psb-close { color:${N.muted}; }
 						name: null,
 						bs: null,
 						state: null,
-						until: 0
+						until: 0,
+						online: null
 					};
 					const findHeader = () => [...document.querySelectorAll("div, h4, h5, span")].find((el) => el.childElementCount === 0 && el.textContent.trim() === "User Information");
 					const renderBadge = () => {
@@ -9196,7 +9205,7 @@ html body .dss-price-stale-banner .dss-psb-close { color:${N.muted}; }
 							if (getComputedStyle(header).position === "static") header.style.position = "relative";
 							badge = document.createElement("span");
 							badge.id = "dss-ae-profile-badge";
-							badge.innerHTML = "<span class=\"dss-ae-st\"></span><span class=\"dss-ae-sep\">|</span><span class=\"dss-ae-bs\"></span>";
+							badge.innerHTML = "<span class=\"dss-ae-on\"></span><span class=\"dss-ae-sep dss-ae-sep1\">|</span><span class=\"dss-ae-st\"></span><span class=\"dss-ae-sep dss-ae-sep2\">|</span><span class=\"dss-ae-bs\"></span>";
 							header.appendChild(badge);
 						}
 						const st = targetEffectiveState(target);
@@ -9207,8 +9216,11 @@ html body .dss-price-stale-banner .dss-psb-close { color:${N.muted}; }
 							const left = targetTimeLeft(target);
 							if (mark && mark[2] && target.until && left > 0) text += " " + fmtLeft(left);
 						}
+						const online = ONLINE_MARKS[target.online] ? ONLINE_MARKS[target.online] + " " + target.online : "";
+						badge.querySelector(".dss-ae-on").textContent = online;
+						badge.querySelector(".dss-ae-sep1").style.display = online && text ? "" : "none";
 						badge.querySelector(".dss-ae-st").textContent = text;
-						badge.querySelector(".dss-ae-sep").style.display = text && target.bs !== null ? "" : "none";
+						badge.querySelector(".dss-ae-sep2").style.display = (online || text) && target.bs !== null ? "" : "none";
 						badge.querySelector(".dss-ae-bs").textContent = target.bs !== null ? fmtBS(target.bs) : "";
 					};
 					watchTarget(xid, target, renderBadge);

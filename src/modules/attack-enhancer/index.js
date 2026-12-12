@@ -11,7 +11,7 @@ import guide from './guide.html?raw';
 
 registerModule('attack-enhancer', {
 name: 'Attack Enhancer',
-version: '1.4',
+version: '1.5',
 description: 'Attack page enhancer: Custom button positioning, execute % alert, mobile HUD (temp effects, attackers), current hospital time. Profile Page: Allows clicking attack when in hospital. Faction War page: Adds online status overview.',
 pages: ['/loader.php', '/loader2.php', '/page.php?sid=attack', '/factions.php', '/profiles.php', '/city.php'],
 guide,
@@ -1161,7 +1161,7 @@ const userID = params.get('user2ID');
 
 // state → [emoji, favicon dot colour, show countdown]
 const STATUS_MARKS = {
-    Okay:      ['\u{1F7E2}', '#22c55e', false],
+    Okay:      ['\u2705', '#22c55e', false],
     Hospital:  ['\u{1F3E5}', '#ef4444', true],
     Jail:      ['⛓️', '#f59e0b', true],
     Federal:   ['⛓️', '#f59e0b', false],
@@ -1169,6 +1169,8 @@ const STATUS_MARKS = {
     Abroad:    ['\u{1F30D}', '#3b82f6', false],
 };
 const GREY_DOT = '#9ca3af';
+// last_action.status → marker (Torn's own colours: green / yellow / grey)
+const ONLINE_MARKS = { Online: '\u{1F7E2}', Idle: '\u{1F7E1}', Offline: '\u26AA' };
 
 const fmtLeft = (sec) => {
     const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), x = sec % 60;
@@ -1206,6 +1208,9 @@ function watchTarget(targetId, tab, onChange) {
             if (!status || data?.error) return;
             tab.state = status.state || null;
             tab.until = Number(status.until) || 0;
+            const lastAction = data?.profile?.last_action || data?.last_action;
+            tab.online = lastAction?.status || null;
+            if (!lastAction) console.log('[DSS AE stats] no last_action in the Torn profile reply', Object.keys(data?.profile || data || {}));
             if (!tab.name && data?.profile?.name) tab.name = data.profile.name;
             onChange();
         } catch (e) { /* network — next focus retries */ }
@@ -1328,7 +1333,7 @@ if (isAttackPage) {
     };
 
     // ── Tab title: name, battle stat estimate, status marker + favicon dot ──
-    // Title: "<marker> <countdown> <name> [<stats>]", e.g. "🏥 4:12 Crystal_Castles [1.2b]".
+    // Title: "<online><marker> <countdown> <name> [<stats>]", e.g. "🟢🏥 4:12 Crystal_Castles [1.2b]".
     // Status is polled from the Torn API, also while the tab is in the background (see
     // scheduleStatus); the countdown runs locally from status.until between checks.
     if (userID) {
@@ -1339,7 +1344,7 @@ if (isAttackPage) {
         };
         const titleEl = document.querySelector('title');
         if (titleEl) {
-            const tab = { name: null, bs: null, state: null, until: 0 };
+            const tab = { name: null, bs: null, state: null, until: 0, online: null };
 
             const timeLeft = () => targetTimeLeft(tab);
             const effectiveState = () => targetEffectiveState(tab);
@@ -1349,10 +1354,9 @@ if (isAttackPage) {
                 const st = effectiveState();
                 const mark = STATUS_MARKS[st];
                 const parts = [];
-                if (mark) {
-                    parts.push(mark[0]);
-                    if (mark[2] && tab.until && timeLeft() > 0) parts.push(fmtLeft(timeLeft()));
-                }
+                const lead = (ONLINE_MARKS[tab.online] || '') + (mark ? mark[0] : '');
+                if (lead) parts.push(lead);
+                if (mark && mark[2] && tab.until && timeLeft() > 0) parts.push(fmtLeft(timeLeft()));
                 parts.push(tab.name);
                 if (tab.bs !== null) parts.push(`[${fmtBS(tab.bs)}]`);
                 return parts.join(' ');
@@ -2429,7 +2433,7 @@ if (isProfilePage && IS_PDA) {
             #dss-ae-profile-badge .dss-ae-bs { color: #fbbf24; font-weight: bold; }
         `);
         const STATE_LABEL = { Okay: 'Okay', Hospital: 'Hospital', Jail: 'Jail', Federal: 'Federal', Traveling: 'Travelling', Abroad: 'Abroad' };
-        const target = { name: null, bs: null, state: null, until: 0 };
+        const target = { name: null, bs: null, state: null, until: 0, online: null };
 
         const findHeader = () => [...document.querySelectorAll('div, h4, h5, span')]
             .find(el => el.childElementCount === 0 && el.textContent.trim() === 'User Information');
@@ -2443,7 +2447,7 @@ if (isProfilePage && IS_PDA) {
                 if (getComputedStyle(header).position === 'static') header.style.position = 'relative';
                 badge = document.createElement('span');
                 badge.id = 'dss-ae-profile-badge';
-                badge.innerHTML = '<span class="dss-ae-st"></span><span class="dss-ae-sep">|</span><span class="dss-ae-bs"></span>';
+                badge.innerHTML = '<span class="dss-ae-on"></span><span class="dss-ae-sep dss-ae-sep1">|</span><span class="dss-ae-st"></span><span class="dss-ae-sep dss-ae-sep2">|</span><span class="dss-ae-bs"></span>';
                 header.appendChild(badge);
             }
             const st = targetEffectiveState(target);
@@ -2454,8 +2458,11 @@ if (isProfilePage && IS_PDA) {
                 const left = targetTimeLeft(target);
                 if (mark && mark[2] && target.until && left > 0) text += ' ' + fmtLeft(left);
             }
+            const online = ONLINE_MARKS[target.online] ? ONLINE_MARKS[target.online] + ' ' + target.online : '';
+            badge.querySelector('.dss-ae-on').textContent = online;
+            badge.querySelector('.dss-ae-sep1').style.display = online && text ? '' : 'none';
             badge.querySelector('.dss-ae-st').textContent = text;
-            badge.querySelector('.dss-ae-sep').style.display = text && target.bs !== null ? '' : 'none';
+            badge.querySelector('.dss-ae-sep2').style.display = (online || text) && target.bs !== null ? '' : 'none';
             badge.querySelector('.dss-ae-bs').textContent = target.bs !== null ? fmtBS(target.bs) : '';
         };
 
