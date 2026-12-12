@@ -56,6 +56,8 @@ export default defineConfig({
                 'tornarmourynotesmanager-production.up.railway.app',
                 'medx.fun',
                 'familyxocmanagers-production.up.railway.app',
+                'www.lol-manager.com',
+                'ffscouter.com',
             ],
             'run-at': 'document-start',
             downloadURL: 'https://update.greasyfork.org/scripts/578862/DSS%3A%20Unified%20Script%20Manager.user.js',

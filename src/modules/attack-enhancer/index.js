@@ -1,4 +1,5 @@
 import { API_BASE, tornAuth } from '../../core/constants.js';
+import { gmRequest } from '../../core/request.js';
 import { registerModule } from '../../core/registry.js';
 import { Storage } from '../../core/storage.js';
 import { UI } from '../../core/ui.js';
@@ -10,7 +11,7 @@ import guide from './guide.html?raw';
 
 registerModule('attack-enhancer', {
 name: 'Attack Enhancer',
-version: '1.2',
+version: '1.3',
 description: 'Attack page enhancer: Custom button positioning, execute % alert, mobile HUD (temp effects, attackers), current hospital time. Profile Page: Allows clicking attack when in hospital. Faction War page: Adds online status overview.',
 pages: ['/loader.php', '/loader2.php', '/page.php?sid=attack', '/factions.php', '/profiles.php', '/city.php'],
 guide,
@@ -1176,6 +1177,10 @@ if (isAttackPage) {
         return cells.length >= slot ? cells[slot - 1] : null;
     };
 
+    // ── Tab title: name, battle stat estimate, status marker + favicon dot ──
+    // Title: "<marker> <countdown> <name> [<stats>]", e.g. "🏥 4:12 Crystal_Castles [1.2b]".
+    // Status comes from one API call on load and another each time the tab regains
+    // focus (no polling while unfocused); the countdown runs locally from status.until.
     if (userID) {
         const getNameFromPage = () => {
             const els = qca('userName');
@@ -1184,24 +1189,187 @@ if (isAttackPage) {
         };
         const titleEl = document.querySelector('title');
         if (titleEl) {
-            const fixTab = (node, name) => {
-                node.textContent = name;
+            const tab = { name: null, bs: null, state: null, until: 0 };
+
+            // state → [emoji, favicon dot colour, show countdown]
+            const STATUS_MARKS = {
+                Okay:      ['\u{1F7E2}', '#22c55e', false],
+                Hospital:  ['\u{1F3E5}', '#ef4444', true],
+                Jail:      ['⛓️', '#f59e0b', true],
+                Federal:   ['⛓️', '#f59e0b', false],
+                Traveling: ['✈️', '#3b82f6', true],
+                Abroad:    ['\u{1F30D}', '#3b82f6', false],
             };
-            const applyTabName = () => {
-                const name = getNameFromPage() || userID;
-                fixTab(titleEl, name);
-                const obs = new MutationObserver(mutations => {
-                    mutations.forEach(m => { fixTab(m.target, name); obs.disconnect(); });
+            const GREY_DOT = '#9ca3af';
+
+            const fmtLeft = (sec) => {
+                const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), x = sec % 60;
+                return h ? `${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}` : `${m}:${String(x).padStart(2, '0')}`;
+            };
+            const fmtBS = (n) => {
+                if (!(n > 0)) return '?';
+                const u = [[1e12, 't'], [1e9, 'b'], [1e6, 'm'], [1e3, 'k']].find(([v]) => n >= v);
+                if (!u) return String(Math.round(n));
+                const v = n / u[0];
+                return String(Number(v.toFixed(v >= 100 ? 0 : v >= 10 ? 1 : 2))) + u[1];
+            };
+
+            const timeLeft = () => Math.max(0, tab.until - Math.floor(Date.now() / 1000));
+            // A timed state that has run out is shown as Okay until the next check confirms it.
+            const effectiveState = () => {
+                const mark = STATUS_MARKS[tab.state];
+                if (mark && mark[2] && tab.until && timeLeft() === 0 && tab.state !== 'Traveling') return 'Okay';
+                return tab.state;
+            };
+
+            const buildTitle = () => {
+                if (!tab.name) return null;
+                const st = effectiveState();
+                const mark = STATUS_MARKS[st];
+                const parts = [];
+                if (mark) {
+                    parts.push(mark[0]);
+                    if (mark[2] && tab.until && timeLeft() > 0) parts.push(fmtLeft(timeLeft()));
+                }
+                parts.push(tab.name);
+                if (tab.bs !== null) parts.push(`[${fmtBS(tab.bs)}]`);
+                return parts.join(' ');
+            };
+
+            let titleObs = null;
+            const renderTitle = () => {
+                const t = buildTitle();
+                if (!t || titleEl.textContent === t) return;
+                if (titleObs) titleObs.disconnect();
+                titleEl.textContent = t;
+                if (titleObs) titleObs.observe(titleEl, { childList: true });
+            };
+
+            // Favicon: Torn's icon with a coloured dot in the bottom-right corner.
+            const iconLink = document.querySelector('link[rel~="icon"]');
+            const baseIconUrl = iconLink ? iconLink.href : '/favicon.ico';
+            let baseIcon = null, lastDot = null;
+            const drawFavicon = () => {
+                const st = effectiveState();
+                const dot = STATUS_MARKS[st] ? STATUS_MARKS[st][1] : GREY_DOT;
+                if (dot === lastDot && baseIcon !== null) return;
+                const paint = () => {
+                    const c = document.createElement('canvas');
+                    c.width = c.height = 32;
+                    const ctx = c.getContext('2d');
+                    if (baseIcon) { try { ctx.drawImage(baseIcon, 0, 0, 32, 32); } catch (e) { /* draw dot only */ } }
+                    ctx.beginPath(); ctx.arc(23, 23, 8, 0, Math.PI * 2);
+                    ctx.fillStyle = dot; ctx.fill();
+                    ctx.lineWidth = 2.5; ctx.strokeStyle = '#ffffff'; ctx.stroke();
+                    let url;
+                    try { url = c.toDataURL('image/png'); } catch (e) { return; }
+                    document.querySelectorAll('link[rel~="icon"]').forEach(l => l.remove());
+                    const link = document.createElement('link');
+                    link.rel = 'icon'; link.type = 'image/png'; link.href = url;
+                    document.head.appendChild(link);
+                    lastDot = dot;
+                };
+                if (baseIcon === null) {
+                    const img = new Image();
+                    img.onload = () => { baseIcon = img; paint(); };
+                    img.onerror = () => { baseIcon = false; paint(); };
+                    img.src = baseIconUrl;
+                } else paint();
+            };
+
+            const render = () => { renderTitle(); if (tab.state) drawFavicon(); };
+
+            // ── Status (Torn API) ──
+            let lastStatusFetch = 0;
+            const fetchStatus = async () => {
+                const key = Storage.getSettings().apiKey;
+                if (!key) return;
+                lastStatusFetch = Date.now();
+                try {
+                    const res = await fetch(`${API_BASE}/user?id=${userID}&timestamp=${Math.floor(Date.now() / 1000)}`, { headers: tornAuth(key) });
+                    if (!res.ok) return;
+                    const data = await res.json();
+                    const status = data?.profile?.status;
+                    if (!status || data?.error) return;
+                    tab.state = status.state || null;
+                    tab.until = Number(status.until) || 0;
+                    if (!tab.name && data?.profile?.name) tab.name = data.profile.name;
+                    render();
+                } catch (e) { /* network — next focus retries */ }
+            };
+            fetchStatus();
+            window.addEventListener('focus', () => {
+                if (Date.now() - lastStatusFetch > 10000) fetchStatus();
+            });
+            // Local countdown only — no API calls.
+            setInterval(() => { if (tab.state && tab.until) render(); }, 1000);
+
+            // ── Battle stat estimate (BSP, then FFScouter), cached 5 days ──
+            const BS_CACHE_KEY = 'dss_ae_bs_cache';
+            const BS_TTL = 5 * 86400000, BS_MISS_TTL = 12 * 3600000;
+            const BSP_URL = 'https://www.lol-manager.com/api/battlestats';
+            const BSP_VERSION = '9.4.7';
+            const FFS_URL = 'https://ffscouter.com/api/v1/get-stats';
+
+            const readBsCache = () => { try { return GM_getValue(BS_CACHE_KEY, {}) || {}; } catch (e) { return {}; } };
+            const writeBsCache = (val) => {
+                try {
+                    const c = readBsCache(), now = Date.now();
+                    Object.keys(c).forEach(k => { if (now - c[k].at > BS_TTL) delete c[k]; });
+                    c[userID] = { v: val, at: now };
+                    GM_setValue(BS_CACHE_KEY, c);
+                } catch (e) { /* cache is optional */ }
+            };
+            const getJson = (url) => new Promise(resolve => {
+                gmRequest({
+                    method: 'GET', url, timeout: 15000,
+                    headers: { 'Accept': 'application/json' },
+                    onload: (r) => { try { resolve(r.status >= 200 && r.status < 300 ? JSON.parse(r.responseText) : null); } catch (e) { resolve(null); } },
+                    onerror: () => resolve(null), ontimeout: () => resolve(null),
                 });
-                obs.observe(titleEl, { childList: true });
+            });
+            const fetchBS = async () => {
+                const hit = readBsCache()[userID];
+                if (hit && Date.now() - hit.at < (hit.v > 0 ? BS_TTL : BS_MISS_TTL)) {
+                    tab.bs = hit.v || 0; render(); return;
+                }
+                const key = Storage.getSettings().apiKey;
+                if (!key) return;
+                let est = 0;
+                // BSP: needs an active BSP subscription on the key. Result 0 and 4 are failures.
+                const bsp = await getJson(`${BSP_URL}/${encodeURIComponent(key)}/${userID}/${BSP_VERSION}`);
+                if (bsp && bsp.Result !== 0 && bsp.Result !== 4 && Number(bsp.TBS) > 0) est = Number(bsp.TBS);
+                // FFScouter: needs the key registered on ffscouter.com.
+                if (!est) {
+                    const ffs = await getJson(`${FFS_URL}?key=${encodeURIComponent(key)}&targets=${userID}`);
+                    const row = Array.isArray(ffs) ? ffs.find(p => String(p.player_id) === String(userID)) || ffs[0] : null;
+                    if (row && Number(row.bs_estimate) > 0) est = Number(row.bs_estimate);
+                }
+                writeBsCache(est);
+                tab.bs = est;
+                render();
+            };
+            fetchBS();
+
+            // ── Name (from the page) and keeping Torn from overwriting the title ──
+            const applyTabName = () => {
+                tab.name = getNameFromPage() || tab.name || userID;
+                titleObs = new MutationObserver(() => {
+                    const t = buildTitle();
+                    if (t && titleEl.textContent !== t) renderTitle();
+                });
+                renderTitle();
+                titleObs.observe(titleEl, { childList: true });
             };
             if (qc('userName')) {
                 applyTabName();
             } else {
+                let done = false;
+                const once = () => { if (!done) { done = true; applyTabName(); } };
                 const poll = setInterval(() => {
-                    if (qc('userName')) { clearInterval(poll); applyTabName(); }
+                    if (qc('userName')) { clearInterval(poll); once(); }
                 }, 200);
-                setTimeout(() => { clearInterval(poll); applyTabName(); }, 5000);
+                setTimeout(() => { clearInterval(poll); once(); }, 5000);
             }
         }
     }

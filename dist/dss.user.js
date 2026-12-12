@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DSS: Unified Script Manager
 // @namespace    http://tampermonkey.net/
-// @version      0.8.6
+// @version      0.8.7
 // @description  Unified manager for DSS (Dsuttz Scripts) modules
 // @author       Dsuttz [1561637]
 // @match        https://www.torn.com/*
@@ -20,6 +20,8 @@
 // @connect      tornarmourynotesmanager-production.up.railway.app
 // @connect      medx.fun
 // @connect      familyxocmanagers-production.up.railway.app
+// @connect      www.lol-manager.com
+// @connect      ffscouter.com
 // @run-at       document-start
 // @downloadURL  https://update.greasyfork.org/scripts/578862/DSS%3A%20Unified%20Script%20Manager.user.js
 // @updateURL    https://update.greasyfork.org/scripts/578862/DSS%3A%20Unified%20Script%20Manager.meta.js
@@ -29,7 +31,7 @@
 
 'use strict';
 // src/core/constants.js
-	var DSS_VERSION = "0.8.6";
+	var DSS_VERSION = "0.8.7";
 	var SETTINGS_KEY = "dss_settings";
 	var MODULES_KEY = "dss_modules";
 	var API_BASE = "https://api.torn.com/v2";
@@ -6765,13 +6767,39 @@ html body .dss-price-stale-banner .dss-psb-close { color:${N.muted}; }
 		}
 	});
 
+// src/core/request.js
+	function getTransport() {
+		if (typeof GM !== "undefined" && GM && typeof GM.xmlHttpRequest === "function") return GM.xmlHttpRequest.bind(GM);
+		if (typeof GM_xmlhttpRequest === "function") return GM_xmlhttpRequest;
+		return null;
+	}
+	/** True if a userscript-manager request function is available. */
+	function hasGmRequest() {
+		return getTransport() !== null;
+	}
+	function gmRequest(opts) {
+		const transport = getTransport();
+		if (!transport) {
+			setTimeout(() => opts.onerror && opts.onerror(new Error("No GM request function available")), 0);
+			return;
+		}
+		const onload = opts.onload;
+		return transport({
+			...opts,
+			onload: (response) => {
+				if (!response) return;
+				if (onload) onload(response);
+			}
+		});
+	}
+
 // src/modules/attack-enhancer/guide.html?raw
-	var guide_default$15 = "\n    <div class=\"dss-guide-card\">\n        <div class=\"dss-guide-card-header\">War Page - Online Visibility</div>\n        <div class=\"dss-guide-card-body\">\n            <p>On faction war pages, a collapsible <strong>Online Status</strong> bar appears showing online/idle/offline counts for both sides. Click <strong>Sort</strong> to reorder members by online status.</p>\n            <p>Configure the <strong>Mobilisation Alert</strong> to get a warning when enemy online % exceeds your threshold.</p>\n        </div>\n    </div>\n    <div class=\"dss-guide-card\">\n        <div class=\"dss-guide-card-header\">Attack Page - Button Positioning</div>\n        <div class=\"dss-guide-card-body\">\n            <p>Toggle <strong>Fight</strong> on/off to reposition attack buttons over your chosen weapon slot (Primary/Secondary/Melee). Select a <strong>Type</strong> to show only that button (Leave/Mug/Hosp/Arrest) or All.</p>\n        </div>\n    </div>\n    <div class=\"dss-guide-card\">\n        <div class=\"dss-guide-card-header\">Attack Page - Execute Alert</div>\n        <div class=\"dss-guide-card-body\">\n            <p>Toggle <strong>Execute</strong> on and set a <strong>%</strong> threshold. When the target's health drops below that percentage, the Secondary weapon slot highlights red as a visual cue to finish the fight.</p>\n        </div>\n    </div>\n    <div class=\"dss-guide-card\">\n        <div class=\"dss-guide-card-header\">Mobile HUD</div>\n        <div class=\"dss-guide-card-body\">\n            <p>On mobile attack pages, an extra HUD row shows the number of <strong>Attackers</strong> in the loader, the enemy's <strong>Loadout</strong> with weapon bonuses highlighted (Parry and Bloodlust flagged as dangers), and active <strong>Effects</strong> on you.</p>\n            <p>Vision effects like <strong>Smoked</strong> and <strong>Blinded</strong> are highlighted in red. DOT effects like <strong>Bleeding</strong> and <strong>Burning</strong> appear in orange.</p>\n        </div>\n    </div>\n    <div class=\"dss-guide-card\">\n            <div class=\"dss-guide-card-header\">Attack Page - Hospital Timer</div>\n            <div class=\"dss-guide-card-body\">\n            <p>When your target is in hospital, a <strong>countdown timer</strong> appears in the attack page header showing their remaining hospital time. A <strong>Reload</strong> button appears alongside it.</p>\n                  <p>At <strong>10 seconds</strong> remaining, the timer flashes green. If the target leaves hospital early, the timer changes to <strong>Target out of Hospital!</strong></p>\n              </div>\n          </div>\n          <div class=\"dss-guide-card\">\n              <div class=\"dss-guide-card-header\">Profile Page - Attack Button Override</div>\n              <div class=\"dss-guide-card-body\">\n                  <p>When viewing the profile of a player who is in hospital, the greyed-out <strong>Attack</strong> button is re-enabled with a blue glow (hover tooltip: <strong>\"Bypass — Click to Attack\"</strong>) so you can click through to the attack page anyway.</p>\n              </div>\n          </div>\n       <div class=\"dss-guide-card\">\n        <div class=\"dss-guide-card-header\">War Page - Hospital Timers</div>\n        <div class=\"dss-guide-card-body\">\n            <p>On faction war pages, <strong>Hospital</strong> in the status column is replaced with a live countdown (red, turning <strong>green</strong> in the last 5 minutes). Revives and status changes are picked up automatically.</p>\n            <p>Uses two or three API calls per refresh (not one per player), only while the tab is focused and someone is in hospital. <strong>Sort</strong> still works and orders hospitalised players by who gets out first.</p>\n        </div>\n    </div>\n        <div class=\"dss-guide-card\">\n        <div class=\"dss-guide-card-header\">War Page - Hospital Timers</div>\n        <div class=\"dss-guide-card-body\">\n            <p>On faction war pages, <strong>Hospital</strong> in the status column is replaced with a live countdown (red, turning <strong>green</strong> in the last 5 minutes). Revives and status changes are picked up automatically.</p>\n            <p>Uses two or three API calls per refresh (not one per player), only while the tab is focused and someone is in hospital. <strong>Sort</strong> still works and orders hospitalised players by who gets out first.</p>\n            <label style=\"display:flex;align-items:center;gap:8px;cursor:pointer;margin-top:10px;\">\n                <input type=\"checkbox\" id=\"dss-ae-hosp-timers\">\n                <span>Enable hospital timers <span style=\"color:#777;\">(turn off if you use CAT)</span></span>\n            </label>\n            <div id=\"dss-ae-hosp-timers-status\" style=\"font-size:11px;color:#4caf50;min-height:14px;margin-top:4px;\"></div>\n        </div>\n    </div>\n\n\n    ";
+	var guide_default$15 = "\n    <div class=\"dss-guide-card\">\n        <div class=\"dss-guide-card-header\">War Page - Online Visibility</div>\n        <div class=\"dss-guide-card-body\">\n            <p>On faction war pages, a collapsible <strong>Online Status</strong> bar appears showing online/idle/offline counts for both sides. Click <strong>Sort</strong> to reorder members by online status.</p>\n            <p>Configure the <strong>Mobilisation Alert</strong> to get a warning when enemy online % exceeds your threshold.</p>\n        </div>\n    </div>\n    <div class=\"dss-guide-card\">\n        <div class=\"dss-guide-card-header\">Attack Page - Button Positioning</div>\n        <div class=\"dss-guide-card-body\">\n            <p>Toggle <strong>Fight</strong> on/off to reposition attack buttons over your chosen weapon slot (Primary/Secondary/Melee). Select a <strong>Type</strong> to show only that button (Leave/Mug/Hosp/Arrest) or All.</p>\n        </div>\n    </div>\n    <div class=\"dss-guide-card\">\n        <div class=\"dss-guide-card-header\">Attack Page - Tab Title</div>\n        <div class=\"dss-guide-card-body\">\n            <p>The browser tab shows the target's <strong>name</strong>, their <strong>battle stat estimate</strong> and their <strong>status</strong>, e.g. <strong>&#x1F3E5; 4:12 Crystal_Castles [1.2b]</strong>. The tab icon gets a matching coloured dot.</p>\n            <p>&#x1F7E2; green = okay &middot; &#x1F3E5; red = hospital (with countdown) &middot; &#x26D3;&#xFE0F; amber = jail (with countdown) &middot; &#x2708;&#xFE0F; blue = travelling &middot; &#x1F30D; blue = abroad. When a countdown reaches 0 the tab turns green, and the status is re-checked when you next switch to the tab.</p>\n            <p>Stats come from <strong>BSP</strong> (needs an active BSP subscription on your DSS key), falling back to <strong>FFScouter</strong> (needs your key registered on ffscouter.com), and are cached for 5 days. <strong>[?]</strong> means neither had an estimate.</p>\n        </div>\n    </div>\n    <div class=\"dss-guide-card\">\n        <div class=\"dss-guide-card-header\">Attack Page - Execute Alert</div>\n        <div class=\"dss-guide-card-body\">\n            <p>Toggle <strong>Execute</strong> on and set a <strong>%</strong> threshold. When the target's health drops below that percentage, the Secondary weapon slot highlights red as a visual cue to finish the fight.</p>\n        </div>\n    </div>\n    <div class=\"dss-guide-card\">\n        <div class=\"dss-guide-card-header\">Mobile HUD</div>\n        <div class=\"dss-guide-card-body\">\n            <p>On mobile attack pages, an extra HUD row shows the number of <strong>Attackers</strong> in the loader, the enemy's <strong>Loadout</strong> with weapon bonuses highlighted (Parry and Bloodlust flagged as dangers), and active <strong>Effects</strong> on you.</p>\n            <p>Vision effects like <strong>Smoked</strong> and <strong>Blinded</strong> are highlighted in red. DOT effects like <strong>Bleeding</strong> and <strong>Burning</strong> appear in orange.</p>\n        </div>\n    </div>\n    <div class=\"dss-guide-card\">\n            <div class=\"dss-guide-card-header\">Attack Page - Hospital Timer</div>\n            <div class=\"dss-guide-card-body\">\n            <p>When your target is in hospital, a <strong>countdown timer</strong> appears in the attack page header showing their remaining hospital time. A <strong>Reload</strong> button appears alongside it.</p>\n                  <p>At <strong>10 seconds</strong> remaining, the timer flashes green. If the target leaves hospital early, the timer changes to <strong>Target out of Hospital!</strong></p>\n              </div>\n          </div>\n          <div class=\"dss-guide-card\">\n              <div class=\"dss-guide-card-header\">Profile Page - Attack Button Override</div>\n              <div class=\"dss-guide-card-body\">\n                  <p>When viewing the profile of a player who is in hospital, the greyed-out <strong>Attack</strong> button is re-enabled with a blue glow (hover tooltip: <strong>\"Bypass — Click to Attack\"</strong>) so you can click through to the attack page anyway.</p>\n              </div>\n          </div>\n       <div class=\"dss-guide-card\">\n        <div class=\"dss-guide-card-header\">War Page - Hospital Timers</div>\n        <div class=\"dss-guide-card-body\">\n            <p>On faction war pages, <strong>Hospital</strong> in the status column is replaced with a live countdown (red, turning <strong>green</strong> in the last 5 minutes). Revives and status changes are picked up automatically.</p>\n            <p>Uses two or three API calls per refresh (not one per player), only while the tab is focused and someone is in hospital. <strong>Sort</strong> still works and orders hospitalised players by who gets out first.</p>\n        </div>\n    </div>\n        <div class=\"dss-guide-card\">\n        <div class=\"dss-guide-card-header\">War Page - Hospital Timers</div>\n        <div class=\"dss-guide-card-body\">\n            <p>On faction war pages, <strong>Hospital</strong> in the status column is replaced with a live countdown (red, turning <strong>green</strong> in the last 5 minutes). Revives and status changes are picked up automatically.</p>\n            <p>Uses two or three API calls per refresh (not one per player), only while the tab is focused and someone is in hospital. <strong>Sort</strong> still works and orders hospitalised players by who gets out first.</p>\n            <label style=\"display:flex;align-items:center;gap:8px;cursor:pointer;margin-top:10px;\">\n                <input type=\"checkbox\" id=\"dss-ae-hosp-timers\">\n                <span>Enable hospital timers <span style=\"color:#777;\">(turn off if you use CAT)</span></span>\n            </label>\n            <div id=\"dss-ae-hosp-timers-status\" style=\"font-size:11px;color:#4caf50;min-height:14px;margin-top:4px;\"></div>\n        </div>\n    </div>\n\n\n    ";
 
 // src/modules/attack-enhancer/index.js
 	registerModule("attack-enhancer", {
 		name: "Attack Enhancer",
-		version: "1.2",
+		version: "1.3",
 		description: "Attack page enhancer: Custom button positioning, execute % alert, mobile HUD (temp effects, attackers), current hospital time. Profile Page: Allows clicking attack when in hospital. Faction War page: Adds online status overview.",
 		pages: [
 			"/loader.php",
@@ -7824,32 +7852,258 @@ html body .dss-price-stale-banner .dss-psb-close { color:${N.muted}; }
 					};
 					const titleEl = document.querySelector("title");
 					if (titleEl) {
-						const fixTab = (node, name) => {
-							node.textContent = name;
+						const tab = {
+							name: null,
+							bs: null,
+							state: null,
+							until: 0
 						};
-						const applyTabName = () => {
-							const name = getNameFromPage() || userID;
-							fixTab(titleEl, name);
-							const obs = new MutationObserver((mutations) => {
-								mutations.forEach((m) => {
-									fixTab(m.target, name);
-									obs.disconnect();
+						const STATUS_MARKS = {
+							Okay: [
+								"🟢",
+								"#22c55e",
+								false
+							],
+							Hospital: [
+								"🏥",
+								"#ef4444",
+								true
+							],
+							Jail: [
+								"⛓️",
+								"#f59e0b",
+								true
+							],
+							Federal: [
+								"⛓️",
+								"#f59e0b",
+								false
+							],
+							Traveling: [
+								"✈️",
+								"#3b82f6",
+								true
+							],
+							Abroad: [
+								"🌍",
+								"#3b82f6",
+								false
+							]
+						};
+						const GREY_DOT = "#9ca3af";
+						const fmtLeft = (sec) => {
+							const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), x = sec % 60;
+							return h ? `${h}:${String(m).padStart(2, "0")}:${String(x).padStart(2, "0")}` : `${m}:${String(x).padStart(2, "0")}`;
+						};
+						const fmtBS = (n) => {
+							if (!(n > 0)) return "?";
+							const u = [
+								[0xe8d4a51000, "t"],
+								[1e9, "b"],
+								[1e6, "m"],
+								[1e3, "k"]
+							].find(([v]) => n >= v);
+							if (!u) return String(Math.round(n));
+							const v = n / u[0];
+							return String(Number(v.toFixed(v >= 100 ? 0 : v >= 10 ? 1 : 2))) + u[1];
+						};
+						const timeLeft = () => Math.max(0, tab.until - Math.floor(Date.now() / 1e3));
+						const effectiveState = () => {
+							const mark = STATUS_MARKS[tab.state];
+							if (mark && mark[2] && tab.until && timeLeft() === 0 && tab.state !== "Traveling") return "Okay";
+							return tab.state;
+						};
+						const buildTitle = () => {
+							if (!tab.name) return null;
+							const st = effectiveState();
+							const mark = STATUS_MARKS[st];
+							const parts = [];
+							if (mark) {
+								parts.push(mark[0]);
+								if (mark[2] && tab.until && timeLeft() > 0) parts.push(fmtLeft(timeLeft()));
+							}
+							parts.push(tab.name);
+							if (tab.bs !== null) parts.push(`[${fmtBS(tab.bs)}]`);
+							return parts.join(" ");
+						};
+						let titleObs = null;
+						const renderTitle = () => {
+							const t = buildTitle();
+							if (!t || titleEl.textContent === t) return;
+							if (titleObs) titleObs.disconnect();
+							titleEl.textContent = t;
+							if (titleObs) titleObs.observe(titleEl, { childList: true });
+						};
+						const iconLink = document.querySelector("link[rel~=\"icon\"]");
+						const baseIconUrl = iconLink ? iconLink.href : "/favicon.ico";
+						let baseIcon = null, lastDot = null;
+						const drawFavicon = () => {
+							const st = effectiveState();
+							const dot = STATUS_MARKS[st] ? STATUS_MARKS[st][1] : GREY_DOT;
+							if (dot === lastDot && baseIcon !== null) return;
+							const paint = () => {
+								const c = document.createElement("canvas");
+								c.width = c.height = 32;
+								const ctx = c.getContext("2d");
+								if (baseIcon) {
+									try {
+										ctx.drawImage(baseIcon, 0, 0, 32, 32);
+									} catch (e) {}
+								}
+								ctx.beginPath();
+								ctx.arc(23, 23, 8, 0, Math.PI * 2);
+								ctx.fillStyle = dot;
+								ctx.fill();
+								ctx.lineWidth = 2.5;
+								ctx.strokeStyle = "#ffffff";
+								ctx.stroke();
+								let url;
+								try {
+									url = c.toDataURL("image/png");
+								} catch (e) {
+									return;
+								}
+								document.querySelectorAll("link[rel~=\"icon\"]").forEach((l) => l.remove());
+								const link = document.createElement("link");
+								link.rel = "icon";
+								link.type = "image/png";
+								link.href = url;
+								document.head.appendChild(link);
+								lastDot = dot;
+							};
+							if (baseIcon === null) {
+								const img = new Image();
+								img.onload = () => {
+									baseIcon = img;
+									paint();
+								};
+								img.onerror = () => {
+									baseIcon = false;
+									paint();
+								};
+								img.src = baseIconUrl;
+							} else paint();
+						};
+						const render = () => {
+							renderTitle();
+							if (tab.state) drawFavicon();
+						};
+						let lastStatusFetch = 0;
+						const fetchStatus = async () => {
+							const key = Storage.getSettings().apiKey;
+							if (!key) return;
+							lastStatusFetch = Date.now();
+							try {
+								const res = await fetch(`${API_BASE}/user?id=${userID}&timestamp=${Math.floor(Date.now() / 1e3)}`, { headers: tornAuth(key) });
+								if (!res.ok) return;
+								const data = await res.json();
+								const status = data?.profile?.status;
+								if (!status || data?.error) return;
+								tab.state = status.state || null;
+								tab.until = Number(status.until) || 0;
+								if (!tab.name && data?.profile?.name) tab.name = data.profile.name;
+								render();
+							} catch (e) {}
+						};
+						fetchStatus();
+						window.addEventListener("focus", () => {
+							if (Date.now() - lastStatusFetch > 1e4) fetchStatus();
+						});
+						setInterval(() => {
+							if (tab.state && tab.until) render();
+						}, 1e3);
+						const BS_CACHE_KEY = "dss_ae_bs_cache";
+						const BS_TTL = 5 * 864e5, BS_MISS_TTL = 12 * 36e5;
+						const BSP_URL = "https://www.lol-manager.com/api/battlestats";
+						const BSP_VERSION = "9.4.7";
+						const FFS_URL = "https://ffscouter.com/api/v1/get-stats";
+						const readBsCache = () => {
+							try {
+								return GM_getValue(BS_CACHE_KEY, {}) || {};
+							} catch (e) {
+								return {};
+							}
+						};
+						const writeBsCache = (val) => {
+							try {
+								const c = readBsCache(), now = Date.now();
+								Object.keys(c).forEach((k) => {
+									if (now - c[k].at > BS_TTL) delete c[k];
 								});
+								c[userID] = {
+									v: val,
+									at: now
+								};
+								GM_setValue(BS_CACHE_KEY, c);
+							} catch (e) {}
+						};
+						const getJson = (url) => new Promise((resolve) => {
+							gmRequest({
+								method: "GET",
+								url,
+								timeout: 15e3,
+								headers: { "Accept": "application/json" },
+								onload: (r) => {
+									try {
+										resolve(r.status >= 200 && r.status < 300 ? JSON.parse(r.responseText) : null);
+									} catch (e) {
+										resolve(null);
+									}
+								},
+								onerror: () => resolve(null),
+								ontimeout: () => resolve(null)
 							});
-							obs.observe(titleEl, { childList: true });
+						});
+						const fetchBS = async () => {
+							const hit = readBsCache()[userID];
+							if (hit && Date.now() - hit.at < (hit.v > 0 ? BS_TTL : BS_MISS_TTL)) {
+								tab.bs = hit.v || 0;
+								render();
+								return;
+							}
+							const key = Storage.getSettings().apiKey;
+							if (!key) return;
+							let est = 0;
+							const bsp = await getJson(`${BSP_URL}/${encodeURIComponent(key)}/${userID}/${BSP_VERSION}`);
+							if (bsp && bsp.Result !== 0 && bsp.Result !== 4 && Number(bsp.TBS) > 0) est = Number(bsp.TBS);
+							if (!est) {
+								const ffs = await getJson(`${FFS_URL}?key=${encodeURIComponent(key)}&targets=${userID}`);
+								const row = Array.isArray(ffs) ? ffs.find((p) => String(p.player_id) === String(userID)) || ffs[0] : null;
+								if (row && Number(row.bs_estimate) > 0) est = Number(row.bs_estimate);
+							}
+							writeBsCache(est);
+							tab.bs = est;
+							render();
+						};
+						fetchBS();
+						const applyTabName = () => {
+							tab.name = getNameFromPage() || tab.name || userID;
+							titleObs = new MutationObserver(() => {
+								const t = buildTitle();
+								if (t && titleEl.textContent !== t) renderTitle();
+							});
+							renderTitle();
+							titleObs.observe(titleEl, { childList: true });
 						};
 						if (qc("userName")) {
 							applyTabName();
 						} else {
+							let done = false;
+							const once = () => {
+								if (!done) {
+									done = true;
+									applyTabName();
+								}
+							};
 							const poll = setInterval(() => {
 								if (qc("userName")) {
 									clearInterval(poll);
-									applyTabName();
+									once();
 								}
 							}, 200);
 							setTimeout(() => {
 								clearInterval(poll);
-								applyTabName();
+								once();
 							}, 5e3);
 						}
 					}
@@ -9331,32 +9585,6 @@ html body .dss-price-stale-banner .dss-psb-close { color:${N.muted}; }
 		}
 	});
 
-// src/core/request.js
-	function getTransport() {
-		if (typeof GM !== "undefined" && GM && typeof GM.xmlHttpRequest === "function") return GM.xmlHttpRequest.bind(GM);
-		if (typeof GM_xmlhttpRequest === "function") return GM_xmlhttpRequest;
-		return null;
-	}
-	/** True if a userscript-manager request function is available. */
-	function hasGmRequest() {
-		return getTransport() !== null;
-	}
-	function gmRequest(opts) {
-		const transport = getTransport();
-		if (!transport) {
-			setTimeout(() => opts.onerror && opts.onerror(new Error("No GM request function available")), 0);
-			return;
-		}
-		const onload = opts.onload;
-		return transport({
-			...opts,
-			onload: (response) => {
-				if (!response) return;
-				if (onload) onload(response);
-			}
-		});
-	}
-
 // src/modules/midnight-revive/guide.html?raw
 	var guide_default$12 = "\n        <div class=\"dss-guide-card\">\n            <div class=\"dss-guide-card-header\">What It Does</div>\n            <div class=\"dss-guide-card-body\">\n                <p>When you are in hospital, a green <strong>NITE Revive Me</strong> button is added to the top page links. Clicking it sends a revive request to <strong>Midnight X</strong>.</p>\n            </div>\n        </div>\n        <div class=\"dss-guide-card\">\n            <div class=\"dss-guide-card-header\">Payment</div>\n            <div class=\"dss-guide-card-body\">\n                <p>On a successful standard request you'll be asked to pay your reviver <strong>2 Xanax or $1.8m</strong>. Contract requests are handled without the payment prompt.</p>\n            </div>\n        </div>\n        <div class=\"dss-guide-card\">\n            <div class=\"dss-guide-card-header\">Third-Party Data Sharing</div>\n            <div class=\"dss-guide-card-body\">\n                <p>This module sends your <strong>Torn ID</strong> and <strong>username</strong> (read from the sidebar session data) to <strong>api.no1irishstig.co.uk</strong>, the Midnight X revive service, so a reviver can be dispatched. Your API key is never sent. If you disable this module, no data is sent.</p>\n            </div>\n        </div>\n        <div class=\"dss-guide-card\">\n            <div class=\"dss-guide-card-header\">Notes</div>\n            <div class=\"dss-guide-card-body\">\n                <p>The button only appears while you're in hospital and is removed automatically when you leave. It runs on every Torn page since hospital status can change anywhere.</p>\n            </div>\n        </div>\n    ";
 
@@ -9846,7 +10074,7 @@ html body .dss-price-stale-banner .dss-psb-close { color:${N.muted}; }
 	});
 
 // src/modules/crime-prioritiser/guide.html?raw
-	var guide_default$10 = "        <details class=\"dss-guide-card\" id=\"dss-ocp-card\" open>\r\n            <summary class=\"dss-guide-card-header\" style=\"cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;\">\r\n                <span>Your Faction's OC Settings</span><span class=\"dss-ocp-arrow\" aria-hidden=\"true\">&#9662;</span>\r\n            </summary>\r\n            <div class=\"dss-guide-card-body\">\r\n                <div id=\"dss-ocp-admin\"><p>Loading…</p></div>\r\n            </div>\r\n        </details>\r\n\r\n        <div class=\"dss-guide-card\">\r\n            <div class=\"dss-guide-card-header\">What It Does</div>\r\n            <div class=\"dss-guide-card-body\">\r\n                <p>On the faction <strong>Organized Crimes</strong> page, this module:</p>\r\n                <p>• Sorts crime role slots by <strong>weight priority</strong> (highest weight first) so you can quickly see which roles matter most.</p>\r\n                <p>• Adds a <strong>weight label</strong> above each role slot showing the role's contribution percentage.</p>\r\n                <p>• Colour-codes each slot's left border from <strong>green</strong> (highest weight) to <strong>red</strong> (lowest weight).</p>\r\n                <p>• Calculates and displays the overall <strong>success chance</strong> for each crime based on the filled slots' CPR values.</p>\r\n            </div>\r\n        </div>\r\n        <div class=\"dss-guide-card\">\r\n            <div class=\"dss-guide-card-header\">Recruiting Panel Ordering</div>\r\n            <div class=\"dss-guide-card-body\">\r\n                <p>On the <strong>Recruiting</strong> panel, crimes are reordered using your faction's <strong>priority rules</strong>, set by your OC editors above. A crime goes into the group of the first rule it matches, for example:</p>\r\n                <p>• <strong>Paused</strong> crimes first (fewest empty slots first), shown with a red outline.</p>\r\n                <p>• Crimes that will <strong>pause within 24h</strong>, soonest first.</p>\r\n                <p>• Crimes still <strong>recruiting</strong> (no countdown yet), most empty slots first.</p>\r\n                <p>• <strong>Everything else</strong>, soonest pause first.</p>\r\n                <p>Crimes your faction has <strong>blocked</strong> always go to the bottom. Each crime gets a label such as <em>Priority #1 - Paused</em>, <em>Priority #2 - 5h 12m</em> or <em>Blocked by faction</em>. Pause time is the execution countdown minus 24h for each empty slot. If your faction has no rules saved, crimes stay in Torn's order.</p>\r\n            </div>\r\n        </div>\r\n        <div class=\"dss-guide-card\">\r\n            <div class=\"dss-guide-card-header\">OC Join Reminder (all pages)</div>\r\n            <div class=\"dss-guide-card-body\">\r\n                <p>While this module is enabled, a reminder also runs on <strong>every</strong> Torn page. Whenever you're not currently in an organised crime, a blue prompt appears with a button that takes you straight to your faction's crimes page to join one. Dismissing it (the × or Dismiss button) hides it for 2 minutes, after which it returns if you still haven't joined.</p>\r\n                <p>It's tied to this module — there's no separate switch. It uses the API key from the DSS Setup page and is deliberately sparing with it: the result is cached and shared across all your open tabs, and while you're already in a crime it barely checks at all, waiting until the crime is due to be ready before looking again.</p>\r\n            </div>\r\n        </div>\r\n        <div class=\"dss-guide-card\">\r\n            <div class=\"dss-guide-card-header\">Completed Crimes</div>\r\n            <div class=\"dss-guide-card-body\">\r\n                <p>On the <strong>Completed</strong> tab, each crime shows a <strong>Completed: date time</strong> badge to the left of its success box, read from the Torn API's <em>executed_at</em> value.</p>\r\n                <p>A <strong>date filter</strong> above the list lets you show only crimes completed within a <strong>From</strong>–<strong>To</strong> date range. Both bounds are inclusive of the whole day.</p>\r\n            </div>\r\n        </div>\r\n        <div class=\"dss-guide-card\">\r\n            <div class=\"dss-guide-card-header\">Join Button Restrictions</div>\r\n            <div class=\"dss-guide-card-body\">\r\n                <p>Join buttons are <strong>disabled</strong> when your CPR is below the minimum your faction set for that role, or when your faction has <strong>blocked</strong> the whole crime.</p>\r\n                <p>Hover (or tap on mobile) a disabled button to see why. Roles marked <strong>UNPAID</strong> by your faction show a tag and have no CPR requirement.</p>\r\n                <p>Crimes your faction hasn't set up yet have no restrictions.</p>\r\n            </div>\r\n        </div>\r\n        <div class=\"dss-guide-card\">\r\n            <div class=\"dss-guide-card-header\">Low CPR Highlighting</div>\r\n            <div class=\"dss-guide-card-body\">\r\n                <p>When enabled, members on the <strong>Recruiting</strong> and <strong>Planning</strong> tabs whose CPR is below the minimum set for their role get a <strong>red outline</strong> and a <em>CPR x / min y</em> strip at the bottom of their slot.</p>\r\n                <p>Open slots, unpaid roles and the Completed tab are ignored. Uses your faction's minimum CPR settings.</p>\r\n                <label style=\"display:flex;align-items:center;gap:8px;margin-top:10px;cursor:pointer;\">\r\n                    <input type=\"checkbox\" id=\"dss-oc-lowcpr-toggle\" style=\"cursor:pointer;\" />\r\n                    <span>Highlight members below minimum CPR</span>\r\n                </label>\r\n                <div id=\"dss-oc-lowcpr-status\" style=\"margin-top:6px;font-size:11px;min-height:16px;\"></div>\r\n            </div>\r\n        </div>\r\n        <div class=\"dss-guide-card\">\r\n            <div class=\"dss-guide-card-header\">Success Chance Display</div>\r\n            <div class=\"dss-guide-card-body\">\r\n                <p>A colour-coded <strong>Success: XX%</strong> badge appears on each crime panel, calculated from the CPR values of all filled slots using the <em>tornprobability.com</em> API.</p>\r\n                <p>Colours range from green (90%+) through yellow/orange to red (&lt;40%).</p>\r\n            </div>\r\n        </div>\r\n            <div class=\"dss-guide-card\">\r\n        <div class=\"dss-guide-card-header\">Third-Party Data Sharing</div>\r\n        <div class=\"dss-guide-card-body\">\r\n            <p>To calculate success chances, this module sends crime <strong>role names</strong> and <strong>CPR success-chance values</strong> (read from the page) to <a href=\"https://tornprobability.com\" target=\"_blank\" style=\"color:var(--link-color,#60a5fa);\">tornprobability.com</a>. Your <strong>API key is never sent</strong> to this service — only the numeric values needed for the calculation.</p>\r\n            <p>This data is shared with the tornprobability service owners under <a href=\"https://www.torn.com/forums.php#/p=threads&f=67&t=16449041&b=0&a=0\" target=\"_blank\" style=\"color:var(--link-color,#60a5fa);\">their terms of service</a>. If you disable this module, no data is sent.</p>\r\n            <p>Your faction's settings come from the <strong>Family X OC service</strong>. To sign in, your API key is sent to it once and checked with Torn; the service <strong>never stores your key</strong>, only your player ID, name and faction ID for the session.</p>\r\n        </div>\r\n        </div>\r\n        <div class=\"dss-guide-card\">\r\n            <div class=\"dss-guide-card-header\">Keyboard Shortcut</div>\r\n            <div class=\"dss-guide-card-body\">\r\n                <p>Press <strong>Ctrl+Shift+P</strong> to force a re-process of all visible crimes (useful if the page updated and sorting didn't trigger).</p>\r\n            </div>\r\n        </div>\r\n    ";
+	var guide_default$10 = "        <details class=\"dss-guide-card\" id=\"dss-ocp-card\" open>\n            <summary class=\"dss-guide-card-header\" style=\"cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;\">\n                <span>Your Faction's OC Settings</span><span class=\"dss-ocp-arrow\" aria-hidden=\"true\">&#9662;</span>\n            </summary>\n            <div class=\"dss-guide-card-body\">\n                <div id=\"dss-ocp-admin\"><p>Loading…</p></div>\n            </div>\n        </details>\n\n        <div class=\"dss-guide-card\">\n            <div class=\"dss-guide-card-header\">What It Does</div>\n            <div class=\"dss-guide-card-body\">\n                <p>On the faction <strong>Organized Crimes</strong> page, this module:</p>\n                <p>• Sorts crime role slots by <strong>weight priority</strong> (highest weight first) so you can quickly see which roles matter most.</p>\n                <p>• Adds a <strong>weight label</strong> above each role slot showing the role's contribution percentage.</p>\n                <p>• Colour-codes each slot's left border from <strong>green</strong> (highest weight) to <strong>red</strong> (lowest weight).</p>\n                <p>• Calculates and displays the overall <strong>success chance</strong> for each crime based on the filled slots' CPR values.</p>\n            </div>\n        </div>\n        <div class=\"dss-guide-card\">\n            <div class=\"dss-guide-card-header\">Recruiting Panel Ordering</div>\n            <div class=\"dss-guide-card-body\">\n                <p>On the <strong>Recruiting</strong> panel, crimes are reordered using your faction's <strong>priority rules</strong>, set by your OC editors above. A crime goes into the group of the first rule it matches, for example:</p>\n                <p>• <strong>Paused</strong> crimes first (fewest empty slots first), shown with a red outline.</p>\n                <p>• Crimes that will <strong>pause within 24h</strong>, soonest first.</p>\n                <p>• Crimes still <strong>recruiting</strong> (no countdown yet), most empty slots first.</p>\n                <p>• <strong>Everything else</strong>, soonest pause first.</p>\n                <p>Crimes your faction has <strong>blocked</strong> always go to the bottom. Each crime gets a label such as <em>Priority #1 - Paused</em>, <em>Priority #2 - 5h 12m</em> or <em>Blocked by faction</em>. Pause time is the execution countdown minus 24h for each empty slot. If your faction has no rules saved, crimes stay in Torn's order.</p>\n            </div>\n        </div>\n        <div class=\"dss-guide-card\">\n            <div class=\"dss-guide-card-header\">OC Join Reminder (all pages)</div>\n            <div class=\"dss-guide-card-body\">\n                <p>While this module is enabled, a reminder also runs on <strong>every</strong> Torn page. Whenever you're not currently in an organised crime, a blue prompt appears with a button that takes you straight to your faction's crimes page to join one. Dismissing it (the × or Dismiss button) hides it for 2 minutes, after which it returns if you still haven't joined.</p>\n                <p>It's tied to this module — there's no separate switch. It uses the API key from the DSS Setup page and is deliberately sparing with it: the result is cached and shared across all your open tabs, and while you're already in a crime it barely checks at all, waiting until the crime is due to be ready before looking again.</p>\n            </div>\n        </div>\n        <div class=\"dss-guide-card\">\n            <div class=\"dss-guide-card-header\">Completed Crimes</div>\n            <div class=\"dss-guide-card-body\">\n                <p>On the <strong>Completed</strong> tab, each crime shows a <strong>Completed: date time</strong> badge to the left of its success box, read from the Torn API's <em>executed_at</em> value.</p>\n                <p>A <strong>date filter</strong> above the list lets you show only crimes completed within a <strong>From</strong>–<strong>To</strong> date range. Both bounds are inclusive of the whole day.</p>\n            </div>\n        </div>\n        <div class=\"dss-guide-card\">\n            <div class=\"dss-guide-card-header\">Join Button Restrictions</div>\n            <div class=\"dss-guide-card-body\">\n                <p>Join buttons are <strong>disabled</strong> when your CPR is below the minimum your faction set for that role, or when your faction has <strong>blocked</strong> the whole crime.</p>\n                <p>Hover (or tap on mobile) a disabled button to see why. Roles marked <strong>UNPAID</strong> by your faction show a tag and have no CPR requirement.</p>\n                <p>Crimes your faction hasn't set up yet have no restrictions.</p>\n            </div>\n        </div>\n        <div class=\"dss-guide-card\">\n            <div class=\"dss-guide-card-header\">Low CPR Highlighting</div>\n            <div class=\"dss-guide-card-body\">\n                <p>When enabled, members on the <strong>Recruiting</strong> and <strong>Planning</strong> tabs whose CPR is below the minimum set for their role get a <strong>red outline</strong> and a <em>CPR x / min y</em> strip at the bottom of their slot.</p>\n                <p>Open slots, unpaid roles and the Completed tab are ignored. Uses your faction's minimum CPR settings.</p>\n                <label style=\"display:flex;align-items:center;gap:8px;margin-top:10px;cursor:pointer;\">\n                    <input type=\"checkbox\" id=\"dss-oc-lowcpr-toggle\" style=\"cursor:pointer;\" />\n                    <span>Highlight members below minimum CPR</span>\n                </label>\n                <div id=\"dss-oc-lowcpr-status\" style=\"margin-top:6px;font-size:11px;min-height:16px;\"></div>\n            </div>\n        </div>\n        <div class=\"dss-guide-card\">\n            <div class=\"dss-guide-card-header\">Success Chance Display</div>\n            <div class=\"dss-guide-card-body\">\n                <p>A colour-coded <strong>Success: XX%</strong> badge appears on each crime panel, calculated from the CPR values of all filled slots using the <em>tornprobability.com</em> API.</p>\n                <p>Colours range from green (90%+) through yellow/orange to red (&lt;40%).</p>\n            </div>\n        </div>\n            <div class=\"dss-guide-card\">\n        <div class=\"dss-guide-card-header\">Third-Party Data Sharing</div>\n        <div class=\"dss-guide-card-body\">\n            <p>To calculate success chances, this module sends crime <strong>role names</strong> and <strong>CPR success-chance values</strong> (read from the page) to <a href=\"https://tornprobability.com\" target=\"_blank\" style=\"color:var(--link-color,#60a5fa);\">tornprobability.com</a>. Your <strong>API key is never sent</strong> to this service — only the numeric values needed for the calculation.</p>\n            <p>This data is shared with the tornprobability service owners under <a href=\"https://www.torn.com/forums.php#/p=threads&f=67&t=16449041&b=0&a=0\" target=\"_blank\" style=\"color:var(--link-color,#60a5fa);\">their terms of service</a>. If you disable this module, no data is sent.</p>\n            <p>Your faction's settings come from the <strong>Family X OC service</strong>. To sign in, your API key is sent to it once and checked with Torn; the service <strong>never stores your key</strong>, only your player ID, name and faction ID for the session.</p>\n        </div>\n        </div>\n        <div class=\"dss-guide-card\">\n            <div class=\"dss-guide-card-header\">Keyboard Shortcut</div>\n            <div class=\"dss-guide-card-body\">\n                <p>Press <strong>Ctrl+Shift+P</strong> to force a re-process of all visible crimes (useful if the page updated and sorting didn't trigger).</p>\n            </div>\n        </div>\n    ";
 
 // src/modules/crime-prioritiser/service.js
 	var BASE = "https://familyxocmanagers-production.up.railway.app/api";
