@@ -1179,8 +1179,8 @@ if (isAttackPage) {
 
     // ── Tab title: name, battle stat estimate, status marker + favicon dot ──
     // Title: "<marker> <countdown> <name> [<stats>]", e.g. "🏥 4:12 Crystal_Castles [1.2b]".
-    // Status comes from one API call on load and another each time the tab regains
-    // focus (no polling while unfocused); the countdown runs locally from status.until.
+    // Status is polled from the Torn API, also while the tab is in the background (see
+    // scheduleStatus); the countdown runs locally from status.until between checks.
     if (userID) {
         const getNameFromPage = () => {
             const els = qca('userName');
@@ -1297,9 +1297,26 @@ if (isAttackPage) {
                     render();
                 } catch (e) { /* network — next focus retries */ }
             };
-            fetchStatus();
+            // Background polling of the Torn API (allowed; only page reading is focus-gated).
+            // Every 60s, every 15s in the last 2 minutes of a hospital/jail/travel timer,
+            // and once right as the timer runs out.
+            const POLL_SLOW = 60000, POLL_FAST = 15000, FAST_WINDOW = 120;
+            let pollTimer = null;
+            const scheduleStatus = () => {
+                if (pollTimer) clearTimeout(pollTimer);
+                let wait = POLL_SLOW;
+                const mark = STATUS_MARKS[tab.state];
+                if (mark && mark[2] && tab.until) {
+                    const left = timeLeft();
+                    if (left <= FAST_WINDOW) wait = POLL_FAST;
+                    else wait = Math.min(POLL_SLOW, (left - FAST_WINDOW) * 1000 + 1000);
+                    if (left > 0 && left * 1000 + 1500 < wait) wait = left * 1000 + 1500;
+                }
+                pollTimer = setTimeout(async () => { await fetchStatus(); scheduleStatus(); }, wait);
+            };
+            fetchStatus().then(scheduleStatus);
             window.addEventListener('focus', () => {
-                if (Date.now() - lastStatusFetch > 10000) fetchStatus();
+                if (Date.now() - lastStatusFetch > 10000) fetchStatus().then(scheduleStatus);
             });
             // Local countdown only — no API calls.
             setInterval(() => { if (tab.state && tab.until) render(); }, 1000);
