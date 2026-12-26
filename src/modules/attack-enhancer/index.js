@@ -11,7 +11,7 @@ import guide from './guide.html?raw';
 
 registerModule('attack-enhancer', {
 name: 'Attack Enhancer',
-version: '1.5',
+version: '1.6',
 description: 'Attack page enhancer: Custom button positioning, execute % alert, mobile HUD (temp effects, attackers), current hospital time. Profile Page: Allows clicking attack when in hospital. Faction War page: Adds online status overview.',
 pages: ['/loader.php', '/loader2.php', '/page.php?sid=attack', '/factions.php', '/profiles.php', '/city.php'],
 guide,
@@ -1176,6 +1176,11 @@ const fmtLeft = (sec) => {
     const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), x = sec % 60;
     return h ? `${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}` : `${m}:${String(x).padStart(2, '0')}`;
 };
+// Time since a unix timestamp, largest unit only: "<1m", "5m", "3h", "2d".
+const fmtAgo = (ts) => {
+    const m = Math.floor(Math.max(0, Date.now() / 1000 - ts) / 60);
+    return m < 1 ? '<1m' : m < 60 ? `${m}m` : m < 1440 ? `${Math.floor(m / 60)}h` : `${Math.floor(m / 1440)}d`;
+};
 const fmtBS = (n) => {
     if (!(n > 0)) return '?';
     const u = [[1e12, 't'], [1e9, 'b'], [1e6, 'm'], [1e3, 'k']].find(([v]) => n >= v);
@@ -1210,6 +1215,7 @@ function watchTarget(targetId, tab, onChange) {
             tab.until = Number(status.until) || 0;
             const lastAction = data?.profile?.last_action || data?.last_action;
             tab.online = lastAction?.status || null;
+            tab.lastAction = Number(lastAction?.timestamp) || 0;
             if (!lastAction) console.log('[DSS AE stats] no last_action in the Torn profile reply', Object.keys(data?.profile || data || {}));
             if (!tab.name && data?.profile?.name) tab.name = data.profile.name;
             onChange();
@@ -2415,7 +2421,7 @@ const isProfilePage = url.includes('profiles.php');
 // ═════════════════════════════════════════════════════════════════════════
 // PROFILE STATUS BADGE (Torn PDA only — the tab title isn't visible there)
 // Same status marker, countdown and stat estimate as the attack page tab title,
-// shown on the right of the "User Information" header.
+// plus time since last action. Shown on the right of the "User Information" header.
 // ═════════════════════════════════════════════════════════════════════════
 
 if (isProfilePage && IS_PDA) {
@@ -2432,8 +2438,7 @@ if (isProfilePage && IS_PDA) {
             #dss-ae-profile-badge .dss-ae-sep { color: #666; }
             #dss-ae-profile-badge .dss-ae-bs { color: #fbbf24; font-weight: bold; }
         `);
-        const STATE_LABEL = { Okay: 'Okay', Hospital: 'Hospital', Jail: 'Jail', Federal: 'Federal', Traveling: 'Travelling', Abroad: 'Abroad' };
-        const target = { name: null, bs: null, state: null, until: 0, online: null };
+        const target = { name: null, bs: null, state: null, until: 0, online: null, lastAction: 0 };
 
         const findHeader = () => [...document.querySelectorAll('div, h4, h5, span')]
             .find(el => el.childElementCount === 0 && el.textContent.trim() === 'User Information');
@@ -2454,16 +2459,17 @@ if (isProfilePage && IS_PDA) {
             const mark = STATUS_MARKS[st];
             let text = '';
             if (st) {
-                text = (mark ? mark[0] + ' ' : '') + (STATE_LABEL[st] || st);
+                text = mark ? mark[0] : st;   // emoji only; the name is just a fallback for unknown states
                 const left = targetTimeLeft(target);
                 if (mark && mark[2] && target.until && left > 0) text += ' ' + fmtLeft(left);
             }
-            const online = ONLINE_MARKS[target.online] ? ONLINE_MARKS[target.online] + ' ' + target.online : '';
+            let online = ONLINE_MARKS[target.online] ? ONLINE_MARKS[target.online] + ' ' + target.online : '';
+            if (online && target.lastAction) online += ' ' + fmtAgo(target.lastAction);
             badge.querySelector('.dss-ae-on').textContent = online;
             badge.querySelector('.dss-ae-sep1').style.display = online && text ? '' : 'none';
             badge.querySelector('.dss-ae-st').textContent = text;
             badge.querySelector('.dss-ae-sep2').style.display = (online || text) && target.bs !== null ? '' : 'none';
-            badge.querySelector('.dss-ae-bs').textContent = target.bs !== null ? fmtBS(target.bs) : '';
+            badge.querySelector('.dss-ae-bs').textContent = target.bs === null ? '' : target.bs > 0 ? fmtBS(target.bs) : 'Est ?';
         };
 
         watchTarget(xid, target, renderBadge);
